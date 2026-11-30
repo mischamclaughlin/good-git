@@ -25,6 +25,7 @@ interface RepositoryState {
   commits: Commit[];
   pr?: PullRequest;
   prError?: string;
+  prLoading?: boolean;
   branchChanges?: Awaited<ReturnType<typeof branchFiles>>;
   branchError?: string;
   error?: string;
@@ -62,7 +63,7 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
   private readonly subscriptions: vscode.Disposable[] = [];
   readonly snapshots = new SnapshotProvider(root => this.repositories.has(root));
 
-  constructor(private readonly api: GitAPI) {
+  constructor(private readonly api: GitAPI, private readonly lookupPullRequest: (root: string, branch: string) => Promise<PullRequest | undefined> = currentPullRequest) {
     this.subscriptions.push(
       api.onDidOpenRepository(() => this.schedule()),
       api.onDidCloseRepository(() => this.schedule()),
@@ -147,17 +148,19 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
         catch (error) { state.branchError = String(error); }
       }
       if (this.disposed) return;
+      state.prLoading = config.get<boolean>('github.enabled', true) && branch !== 'Detached HEAD';
       this.repositories.set(root, state);
       this.changed.fire(undefined);
       if (config.get<boolean>('github.enabled', true) && branch !== 'Detached HEAD') {
         let cached = this.prCache.get(root);
         if (forcePr || !cached || cached.branch !== branch || cached.expires < Date.now()) {
-          try { cached = { branch, expires: Date.now() + 60_000, pr: await currentPullRequest(root) }; }
+          try { cached = { branch, expires: Date.now() + 60_000, pr: await this.lookupPullRequest(root, branch) }; }
           catch (error) { cached = { branch, expires: Date.now() + 60_000, error: String(error) }; }
           this.prCache.set(root, cached);
         }
         state.pr = cached.pr;
         state.prError = cached.error;
+        state.prLoading = false;
       }
     } catch (error) { state.error = String(error); }
     if (!this.disposed) this.repositories.set(root, state);
@@ -234,7 +237,7 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
     const groups = await this.getChildren(repository);
     const section = groups.find(child => child.kind === 'group' && child.group === group);
     const children = section ? await this.getChildren(section) : groups.filter(child => child.kind === 'message');
-    return this.layoutFiles(this.filterNodes(group, children.filter(child => child.kind !== 'message' || !!child.detail)));
+    return this.layoutFiles(this.filterNodes(group, children.filter(child => child.kind !== 'message' || !!child.detail || group === 'pr')));
   }
 
   getSectionFilter(group: Group): string { return this.filters.get(group) ?? 'all'; }
@@ -309,9 +312,13 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       if (node.group === 'committed') return state.commits.length
         ? state.commits.map(commit => ({ kind: 'commit', root: node.root, commit, outgoing: state.outgoing.has(commit.hash), hasUpstream: !!state.upstream }))
         : [{ kind: 'message', label: 'No commits yet' }];
-      if (node.group === 'pr') return state.pr
-        ? [{ kind: 'pr', root: node.root, pr: state.pr }]
-        : [{ kind: 'message', label: state.prError ? 'GitHub PR unavailable' : 'No open PR for this branch', detail: state.prError ? `${state.prError}\nInstall gh and run gh auth login, then refresh.` : undefined }];
+      if (node.group === 'pr') {
+        if (state.prLoading) return [{ kind: 'message', label: 'Checking for an open PR...' }];
+        if (state.branch === 'Detached HEAD') return [{ kind: 'message', label: 'Check out a branch to find its PR' }];
+        return state.pr
+          ? [{ kind: 'pr', root: node.root, pr: state.pr }]
+          : [{ kind: 'message', label: state.prError ? 'GitHub PR unavailable' : `No open PR for ${state.branch}`, detail: state.prError ? `${state.prError}\nCheck gh auth status in this repository's terminal, then refresh.` : undefined }];
+      }
       const group = node.group;
       const files = state.changes[group].map(file => this.fileNode(node.root, file, workingComparison(file, group, state.head)));
       if (group === 'unstaged') files.push(...state.changes.untracked.map(file => this.fileNode(node.root, file, workingComparison(file, 'untracked', state.head))));

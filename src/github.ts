@@ -51,15 +51,13 @@ export function parsePullRequestFiles(value: unknown): ChangedFile[] {
   });
 }
 
-export async function currentPullRequest(root: string): Promise<PullRequest | undefined> {
-  try {
-    const output = await run(root, 'gh', ['pr', 'view', '--json', 'number,title,url,state,baseRefOid,headRefOid']);
-    const pr = parsePullRequest(JSON.parse(output));
-    return pr.state === 'OPEN' ? pr : undefined;
-  } catch (error) {
-    if (/no pull requests? (found|associated|matches)|could not resolve to a pullrequest/i.test(String(error))) return undefined;
-    throw error;
-  }
+export async function currentPullRequest(root: string, branch: string, execute: typeof run = run): Promise<PullRequest | undefined> {
+  const output = await execute(root, 'gh', ['pr', 'list', '--head', branch, '--state', 'open', '--limit', '1', '--json', 'number,title,url,state,baseRefOid,headRefOid']);
+  const results: unknown = JSON.parse(output);
+  if (!Array.isArray(results)) throw new Error('Invalid GitHub PR list.');
+  if (results.length === 0) return undefined;
+  const pr = parsePullRequest(results[0]);
+  return pr.state === 'OPEN' ? pr : undefined;
 }
 
 function api(root: string, remote: RemoteRepository, endpoint: string, extra: string[] = []): Promise<string> {

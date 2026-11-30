@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
-import { type ChangesProvider, type ChangeNode } from '../../changes';
+import { ChangesProvider, type ChangeNode, type GitRepository } from '../../changes';
 import { git } from '../../git';
 
 function fileNamed(nodes: ChangeNode[], name: string): Extract<ChangeNode, { kind: 'file' }> {
@@ -168,4 +168,44 @@ export async function run(): Promise<void> {
   await updated;
   assert.equal(left.getText(), 'restaged\n');
   console.log('PASS: open index snapshots update after staging');
+
+  const repositoryEvents = new vscode.EventEmitter<GitRepository>();
+  const changeEvents = new vscode.EventEmitter<void>();
+  let lookupResult: () => Promise<import('../../github').PullRequest | undefined> = async () => undefined;
+  const prProvider = new ChangesProvider({
+    repositories: [{ rootUri: vscode.Uri.file(root), state: { onDidChange: changeEvents.event } }],
+    onDidOpenRepository: repositoryEvents.event,
+    onDidCloseRepository: repositoryEvents.event,
+  }, async () => lookupResult());
+  try {
+    await vscode.workspace.getConfiguration('goodGit').update('github.enabled', true, vscode.ConfigurationTarget.Workspace);
+    await prProvider.refresh(true);
+    const empty = await prProvider.getSectionChildren('pr');
+    assert.equal(empty.length, 1);
+    assert.ok(empty[0]?.kind === 'message' && empty[0].label.startsWith('No open PR for '));
+    lookupResult = async () => { throw new Error('gh authentication required'); };
+    await prProvider.refresh(true);
+    const unavailable = await prProvider.getSectionChildren('pr');
+    assert.ok(unavailable[0]?.kind === 'message' && unavailable[0].detail?.includes('gh authentication required'));
+    let finishLookup!: (pr: import('../../github').PullRequest) => void;
+    let lookupStarted!: () => void;
+    const started = new Promise<void>(resolve => { lookupStarted = resolve; });
+    const pending = new Promise<import('../../github').PullRequest>(resolve => { finishLookup = resolve; });
+    lookupResult = () => { lookupStarted(); return pending; };
+    const refreshing = prProvider.refresh(true);
+    await started;
+    prProvider.setSectionFilter('pr', 'M');
+    const loading = await prProvider.getSectionChildren('pr');
+    assert.ok(loading[0]?.kind === 'message' && loading[0].label === 'Checking for an open PR...');
+    finishLookup({ number: 42, title: 'Test PR', url: 'https://github.example.com/team/repo/pull/42', state: 'OPEN', base: 'a'.repeat(40), head: 'b'.repeat(40), remote: { host: 'github.example.com', name: 'team/repo' } });
+    await refreshing;
+    const found = await prProvider.getSectionChildren('pr');
+    assert.ok(found[0]?.kind === 'pr' && found[0].pr.number === 42);
+    console.log('PASS: PR section shows loading, no-match, errors, and successful lookup under file filters');
+  } finally {
+    prProvider.dispose();
+    repositoryEvents.dispose();
+    changeEvents.dispose();
+    await vscode.workspace.getConfiguration('goodGit').update('github.enabled', false, vscode.ConfigurationTarget.Workspace);
+  }
 }

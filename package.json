@@ -2,7 +2,7 @@
   "name": "good-git",
   "displayName": "good-git",
   "description": "A movable Git view for working changes, commits, and GitHub pull requests.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "local",
   "private": true,
   "engines": {

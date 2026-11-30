@@ -21,7 +21,7 @@ The sections start in the sidebar with native collapsible headers, matching VS C
 
 For a single repository, files and commits appear directly beneath their section headers. Multiple repositories appear as expandable rows within each section.
 
-Each section header has Refresh, a View as Tree / View as List toggle, and a Filter dropdown that opens directly from the header. The active option has a checkmark; filtering never opens the Command Palette or a quick picker. Unstaged supports tracked, untracked, conflict, and file-status filters. Staged, Branch Changes, and PR support file-status filters. Commits supports pushed, unpushed, and unknown push status. Filters are independent and saved per workspace; choose All Files or All Commits to reset one. An active filter appears beside the section title. The saved layout applies to file rows in every section, including expanded commits and PRs. Empty sections remain blank.
+Each section header has Refresh, a View as Tree / View as List toggle, and a Filter dropdown that opens directly from the header. The active option has a checkmark; filtering never opens the Command Palette or a quick picker. Unstaged supports tracked, untracked, conflict, and file-status filters. Staged, Branch Changes, and PR support file-status filters. Commits supports pushed, unpushed, and unknown push status. Filters are independent and saved per workspace; choose All Files or All Commits to reset one. An active filter appears beside the section title. The saved layout applies to file rows in every section, including expanded commits and PRs. Empty file sections remain blank; PR shows lookup status so a missing PR is distinguishable from a failed lookup.
 
 Branch Changes uses the merge base with the local `origin/HEAD` reference, falling back to `origin/main`, `origin/master`, `main`, or `master`. Set `goodGit.baseBranch` to choose another base reference. No fetch is performed; refresh your local references through your normal Git workflow. If no base can be resolved, only Branch Changes displays an error. On the base branch itself, this section is normally empty.
 
@@ -31,7 +31,7 @@ Install the GitHub CLI (`brew install gh` on macOS) and authenticate in your own
 
 Push your branch and create a PR using your normal workflow. A push alone does not create a PR. The view shows the branch's open PR when one exists; local commits not yet pushed remain separate from its published head. PR lookups are cached for 60 seconds and refreshed on Git/file events; the Refresh button bypasses the cache. PR files load when expanded. Revision content is read locally when available, otherwise through GitHub, without fetching or checking out branches.
 
-Set `goodGit.github.enabled` to `false` to use local Git only. Local changes remain available if `gh` is missing or unauthenticated; the PR group displays the error in its tooltip.
+The lookup explicitly requests an open PR for the current branch. The PR section shows when a lookup is running or no open PR matches. Set `goodGit.github.enabled` to `false` to use local Git only. Local changes remain available if `gh` is missing or unauthenticated; the PR section displays an unavailable row with the error in its tooltip. Check `gh auth status` in that repository's terminal if authentication fails, then use Refresh.
 
 ## Settings
 
@@ -56,4 +56,4 @@ npm run package
 
 The host test creates and removes an isolated temporary repository and VS Code profile, then verifies real file/diff editors, revision content, and staged-document refresh. On macOS it uses `/Applications/Visual Studio Code.app`; set `VSCODE_EXECUTABLE_PATH` to test another installation. On other platforms the runner downloads a test version unless an executable path is supplied.
 
-Packaging creates `good-git-0.1.0.vsix`. Install it with **Extensions: Install from VSIX**. The `local` publisher is for local development; set your own publisher before marketplace publication.
+Packaging creates a versioned `good-git-<version>.vsix` file. Install it with **Extensions: Install from VSIX**. The `local` publisher is for local development; set your own publisher before marketplace publication.
