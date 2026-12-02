@@ -65,49 +65,237 @@
       ]
     },
     "commands": [
-      { "command": "goodGit.files.filter.all", "title": "All Files", "toggled": "goodGit.files.activeFilter == all" },
-      { "command": "goodGit.files.filter.tracked", "title": "Tracked", "toggled": "goodGit.files.activeFilter == tracked" },
-      { "command": "goodGit.files.filter.?", "title": "Untracked", "toggled": "goodGit.files.activeFilter == '?'" },
-      { "command": "goodGit.files.filter.U", "title": "Conflicts", "toggled": "goodGit.files.activeFilter == U" },
-      { "command": "goodGit.files.filter.A", "title": "Added", "toggled": "goodGit.files.activeFilter == A" },
-      { "command": "goodGit.files.filter.M", "title": "Modified", "toggled": "goodGit.files.activeFilter == M" },
-      { "command": "goodGit.files.filter.D", "title": "Deleted", "toggled": "goodGit.files.activeFilter == D" },
-      { "command": "goodGit.files.filter.R", "title": "Renamed", "toggled": "goodGit.files.activeFilter == R" },
-      { "command": "goodGit.files.filter.C", "title": "Copied", "toggled": "goodGit.files.activeFilter == C" },
-      { "command": "goodGit.files.filter.T", "title": "Type Changed", "toggled": "goodGit.files.activeFilter == T" },
-      { "command": "goodGit.staged.filter.all", "title": "All Files", "toggled": "goodGit.staged.activeFilter == all" },
-      { "command": "goodGit.staged.filter.A", "title": "Added", "toggled": "goodGit.staged.activeFilter == A" },
-      { "command": "goodGit.staged.filter.M", "title": "Modified", "toggled": "goodGit.staged.activeFilter == M" },
-      { "command": "goodGit.staged.filter.D", "title": "Deleted", "toggled": "goodGit.staged.activeFilter == D" },
-      { "command": "goodGit.staged.filter.R", "title": "Renamed", "toggled": "goodGit.staged.activeFilter == R" },
-      { "command": "goodGit.staged.filter.C", "title": "Copied", "toggled": "goodGit.staged.activeFilter == C" },
-      { "command": "goodGit.staged.filter.T", "title": "Type Changed", "toggled": "goodGit.staged.activeFilter == T" },
-      { "command": "goodGit.branch.filter.all", "title": "All Files", "toggled": "goodGit.branch.activeFilter == all" },
-      { "command": "goodGit.branch.filter.A", "title": "Added", "toggled": "goodGit.branch.activeFilter == A" },
-      { "command": "goodGit.branch.filter.M", "title": "Modified", "toggled": "goodGit.branch.activeFilter == M" },
-      { "command": "goodGit.branch.filter.D", "title": "Deleted", "toggled": "goodGit.branch.activeFilter == D" },
-      { "command": "goodGit.branch.filter.R", "title": "Renamed", "toggled": "goodGit.branch.activeFilter == R" },
-      { "command": "goodGit.branch.filter.C", "title": "Copied", "toggled": "goodGit.branch.activeFilter == C" },
-      { "command": "goodGit.branch.filter.T", "title": "Type Changed", "toggled": "goodGit.branch.activeFilter == T" },
-      { "command": "goodGit.pullRequest.filter.all", "title": "All Files", "toggled": "goodGit.pullRequest.activeFilter == all" },
-      { "command": "goodGit.pullRequest.filter.A", "title": "Added", "toggled": "goodGit.pullRequest.activeFilter == A" },
-      { "command": "goodGit.pullRequest.filter.M", "title": "Modified", "toggled": "goodGit.pullRequest.activeFilter == M" },
-      { "command": "goodGit.pullRequest.filter.D", "title": "Deleted", "toggled": "goodGit.pullRequest.activeFilter == D" },
-      { "command": "goodGit.pullRequest.filter.R", "title": "Renamed", "toggled": "goodGit.pullRequest.activeFilter == R" },
-      { "command": "goodGit.pullRequest.filter.C", "title": "Copied", "toggled": "goodGit.pullRequest.activeFilter == C" },
-      { "command": "goodGit.pullRequest.filter.T", "title": "Type Changed", "toggled": "goodGit.pullRequest.activeFilter == T" },
-      { "command": "goodGit.committed.filter.all", "title": "All Commits", "toggled": "goodGit.committed.activeFilter == all" },
-      { "command": "goodGit.committed.filter.pushed", "title": "Pushed", "toggled": "goodGit.committed.activeFilter == pushed" },
-      { "command": "goodGit.committed.filter.unpushed", "title": "Unpushed", "toggled": "goodGit.committed.activeFilter == unpushed" },
-      { "command": "goodGit.committed.filter.unknown", "title": "Unknown Push Status", "toggled": "goodGit.committed.activeFilter == unknown" },
       {
-        "command": "goodGit.viewAsTree",
+        "command": "goodGit.files.filter.all",
+        "title": "All Files",
+        "toggled": "goodGit.files.activeFilter == all"
+      },
+      {
+        "command": "goodGit.files.filter.tracked",
+        "title": "Tracked",
+        "toggled": "goodGit.files.activeFilter == tracked"
+      },
+      {
+        "command": "goodGit.files.filter.?",
+        "title": "Untracked",
+        "toggled": "goodGit.files.activeFilter == '?'"
+      },
+      {
+        "command": "goodGit.files.filter.U",
+        "title": "Conflicts",
+        "toggled": "goodGit.files.activeFilter == U"
+      },
+      {
+        "command": "goodGit.files.filter.A",
+        "title": "Added",
+        "toggled": "goodGit.files.activeFilter == A"
+      },
+      {
+        "command": "goodGit.files.filter.M",
+        "title": "Modified",
+        "toggled": "goodGit.files.activeFilter == M"
+      },
+      {
+        "command": "goodGit.files.filter.D",
+        "title": "Deleted",
+        "toggled": "goodGit.files.activeFilter == D"
+      },
+      {
+        "command": "goodGit.files.filter.R",
+        "title": "Renamed",
+        "toggled": "goodGit.files.activeFilter == R"
+      },
+      {
+        "command": "goodGit.files.filter.C",
+        "title": "Copied",
+        "toggled": "goodGit.files.activeFilter == C"
+      },
+      {
+        "command": "goodGit.files.filter.T",
+        "title": "Type Changed",
+        "toggled": "goodGit.files.activeFilter == T"
+      },
+      {
+        "command": "goodGit.staged.filter.all",
+        "title": "All Files",
+        "toggled": "goodGit.staged.activeFilter == all"
+      },
+      {
+        "command": "goodGit.staged.filter.A",
+        "title": "Added",
+        "toggled": "goodGit.staged.activeFilter == A"
+      },
+      {
+        "command": "goodGit.staged.filter.M",
+        "title": "Modified",
+        "toggled": "goodGit.staged.activeFilter == M"
+      },
+      {
+        "command": "goodGit.staged.filter.D",
+        "title": "Deleted",
+        "toggled": "goodGit.staged.activeFilter == D"
+      },
+      {
+        "command": "goodGit.staged.filter.R",
+        "title": "Renamed",
+        "toggled": "goodGit.staged.activeFilter == R"
+      },
+      {
+        "command": "goodGit.staged.filter.C",
+        "title": "Copied",
+        "toggled": "goodGit.staged.activeFilter == C"
+      },
+      {
+        "command": "goodGit.staged.filter.T",
+        "title": "Type Changed",
+        "toggled": "goodGit.staged.activeFilter == T"
+      },
+      {
+        "command": "goodGit.branch.filter.all",
+        "title": "All Files",
+        "toggled": "goodGit.branch.activeFilter == all"
+      },
+      {
+        "command": "goodGit.branch.filter.A",
+        "title": "Added",
+        "toggled": "goodGit.branch.activeFilter == A"
+      },
+      {
+        "command": "goodGit.branch.filter.M",
+        "title": "Modified",
+        "toggled": "goodGit.branch.activeFilter == M"
+      },
+      {
+        "command": "goodGit.branch.filter.D",
+        "title": "Deleted",
+        "toggled": "goodGit.branch.activeFilter == D"
+      },
+      {
+        "command": "goodGit.branch.filter.R",
+        "title": "Renamed",
+        "toggled": "goodGit.branch.activeFilter == R"
+      },
+      {
+        "command": "goodGit.branch.filter.C",
+        "title": "Copied",
+        "toggled": "goodGit.branch.activeFilter == C"
+      },
+      {
+        "command": "goodGit.branch.filter.T",
+        "title": "Type Changed",
+        "toggled": "goodGit.branch.activeFilter == T"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.all",
+        "title": "All Files",
+        "toggled": "goodGit.pullRequest.activeFilter == all"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.A",
+        "title": "Added",
+        "toggled": "goodGit.pullRequest.activeFilter == A"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.M",
+        "title": "Modified",
+        "toggled": "goodGit.pullRequest.activeFilter == M"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.D",
+        "title": "Deleted",
+        "toggled": "goodGit.pullRequest.activeFilter == D"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.R",
+        "title": "Renamed",
+        "toggled": "goodGit.pullRequest.activeFilter == R"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.C",
+        "title": "Copied",
+        "toggled": "goodGit.pullRequest.activeFilter == C"
+      },
+      {
+        "command": "goodGit.pullRequest.filter.T",
+        "title": "Type Changed",
+        "toggled": "goodGit.pullRequest.activeFilter == T"
+      },
+      {
+        "command": "goodGit.committed.filter.all",
+        "title": "All Commits",
+        "toggled": "goodGit.committed.activeFilter == all"
+      },
+      {
+        "command": "goodGit.committed.filter.pushed",
+        "title": "Pushed",
+        "toggled": "goodGit.committed.activeFilter == pushed"
+      },
+      {
+        "command": "goodGit.committed.filter.unpushed",
+        "title": "Unpushed",
+        "toggled": "goodGit.committed.activeFilter == unpushed"
+      },
+      {
+        "command": "goodGit.committed.filter.unknown",
+        "title": "Unknown Push Status",
+        "toggled": "goodGit.committed.activeFilter == unknown"
+      },
+      {
+        "command": "goodGit.files.viewAsTree",
         "title": "View as Tree",
         "category": "good-git",
         "icon": "$(list-tree)"
       },
       {
-        "command": "goodGit.viewAsList",
+        "command": "goodGit.files.viewAsList",
+        "title": "View as List",
+        "category": "good-git",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "goodGit.staged.viewAsTree",
+        "title": "View as Tree",
+        "category": "good-git",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "goodGit.staged.viewAsList",
+        "title": "View as List",
+        "category": "good-git",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "goodGit.branch.viewAsTree",
+        "title": "View as Tree",
+        "category": "good-git",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "goodGit.branch.viewAsList",
+        "title": "View as List",
+        "category": "good-git",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "goodGit.pullRequest.viewAsTree",
+        "title": "View as Tree",
+        "category": "good-git",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "goodGit.pullRequest.viewAsList",
+        "title": "View as List",
+        "category": "good-git",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "goodGit.committed.viewAsTree",
+        "title": "View as Tree",
+        "category": "good-git",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "goodGit.committed.viewAsList",
         "title": "View as List",
         "category": "good-git",
         "icon": "$(list-flat)"
@@ -130,6 +318,12 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "goodGit.openComparison",
+        "title": "Open Comparison",
+        "category": "good-git",
+        "icon": "$(diff)"
+      },
+      {
         "command": "goodGit.openPullRequest",
         "title": "Open Pull Request in Browser",
         "category": "good-git",
@@ -137,68 +331,261 @@
       }
     ],
     "submenus": [
-      { "id": "goodGit.filters", "label": "Filter", "icon": "$(filter)" }
+      {
+        "id": "goodGit.filters",
+        "label": "Filter",
+        "icon": "$(filter)"
+      }
     ],
     "menus": {
       "goodGit.filters": [
-        { "command": "goodGit.files.filter.all", "when": "view == goodGit.files", "group": "1_scope@1" },
-        { "command": "goodGit.files.filter.tracked", "when": "view == goodGit.files", "group": "1_scope@2" },
-        { "command": "goodGit.files.filter.?", "when": "view == goodGit.files", "group": "1_scope@3" },
-        { "command": "goodGit.files.filter.U", "when": "view == goodGit.files", "group": "2_status@1" },
-        { "command": "goodGit.files.filter.A", "when": "view == goodGit.files", "group": "2_status@2" },
-        { "command": "goodGit.files.filter.M", "when": "view == goodGit.files", "group": "2_status@3" },
-        { "command": "goodGit.files.filter.D", "when": "view == goodGit.files", "group": "2_status@4" },
-        { "command": "goodGit.files.filter.R", "when": "view == goodGit.files", "group": "2_status@5" },
-        { "command": "goodGit.files.filter.C", "when": "view == goodGit.files", "group": "2_status@6" },
-        { "command": "goodGit.files.filter.T", "when": "view == goodGit.files", "group": "2_status@7" },
-        { "command": "goodGit.staged.filter.all", "when": "view == goodGit.staged", "group": "1_scope" },
-        { "command": "goodGit.staged.filter.A", "when": "view == goodGit.staged", "group": "2_status@1" },
-        { "command": "goodGit.staged.filter.M", "when": "view == goodGit.staged", "group": "2_status@2" },
-        { "command": "goodGit.staged.filter.D", "when": "view == goodGit.staged", "group": "2_status@3" },
-        { "command": "goodGit.staged.filter.R", "when": "view == goodGit.staged", "group": "2_status@4" },
-        { "command": "goodGit.staged.filter.C", "when": "view == goodGit.staged", "group": "2_status@5" },
-        { "command": "goodGit.staged.filter.T", "when": "view == goodGit.staged", "group": "2_status@6" },
-        { "command": "goodGit.branch.filter.all", "when": "view == goodGit.branch", "group": "1_scope" },
-        { "command": "goodGit.branch.filter.A", "when": "view == goodGit.branch", "group": "2_status@1" },
-        { "command": "goodGit.branch.filter.M", "when": "view == goodGit.branch", "group": "2_status@2" },
-        { "command": "goodGit.branch.filter.D", "when": "view == goodGit.branch", "group": "2_status@3" },
-        { "command": "goodGit.branch.filter.R", "when": "view == goodGit.branch", "group": "2_status@4" },
-        { "command": "goodGit.branch.filter.C", "when": "view == goodGit.branch", "group": "2_status@5" },
-        { "command": "goodGit.branch.filter.T", "when": "view == goodGit.branch", "group": "2_status@6" },
-        { "command": "goodGit.pullRequest.filter.all", "when": "view == goodGit.pullRequest", "group": "1_scope" },
-        { "command": "goodGit.pullRequest.filter.A", "when": "view == goodGit.pullRequest", "group": "2_status@1" },
-        { "command": "goodGit.pullRequest.filter.M", "when": "view == goodGit.pullRequest", "group": "2_status@2" },
-        { "command": "goodGit.pullRequest.filter.D", "when": "view == goodGit.pullRequest", "group": "2_status@3" },
-        { "command": "goodGit.pullRequest.filter.R", "when": "view == goodGit.pullRequest", "group": "2_status@4" },
-        { "command": "goodGit.pullRequest.filter.C", "when": "view == goodGit.pullRequest", "group": "2_status@5" },
-        { "command": "goodGit.pullRequest.filter.T", "when": "view == goodGit.pullRequest", "group": "2_status@6" },
-        { "command": "goodGit.committed.filter.all", "when": "view == goodGit.committed", "group": "1_scope" },
-        { "command": "goodGit.committed.filter.pushed", "when": "view == goodGit.committed", "group": "2_status@1" },
-        { "command": "goodGit.committed.filter.unpushed", "when": "view == goodGit.committed", "group": "2_status@2" },
-        { "command": "goodGit.committed.filter.unknown", "when": "view == goodGit.committed", "group": "2_status@3" }
+        {
+          "command": "goodGit.files.filter.all",
+          "when": "view == goodGit.files",
+          "group": "1_scope@1"
+        },
+        {
+          "command": "goodGit.files.filter.tracked",
+          "when": "view == goodGit.files",
+          "group": "1_scope@2"
+        },
+        {
+          "command": "goodGit.files.filter.?",
+          "when": "view == goodGit.files",
+          "group": "1_scope@3"
+        },
+        {
+          "command": "goodGit.files.filter.U",
+          "when": "view == goodGit.files",
+          "group": "2_status@1"
+        },
+        {
+          "command": "goodGit.files.filter.A",
+          "when": "view == goodGit.files",
+          "group": "2_status@2"
+        },
+        {
+          "command": "goodGit.files.filter.M",
+          "when": "view == goodGit.files",
+          "group": "2_status@3"
+        },
+        {
+          "command": "goodGit.files.filter.D",
+          "when": "view == goodGit.files",
+          "group": "2_status@4"
+        },
+        {
+          "command": "goodGit.files.filter.R",
+          "when": "view == goodGit.files",
+          "group": "2_status@5"
+        },
+        {
+          "command": "goodGit.files.filter.C",
+          "when": "view == goodGit.files",
+          "group": "2_status@6"
+        },
+        {
+          "command": "goodGit.files.filter.T",
+          "when": "view == goodGit.files",
+          "group": "2_status@7"
+        },
+        {
+          "command": "goodGit.staged.filter.all",
+          "when": "view == goodGit.staged",
+          "group": "1_scope"
+        },
+        {
+          "command": "goodGit.staged.filter.A",
+          "when": "view == goodGit.staged",
+          "group": "2_status@1"
+        },
+        {
+          "command": "goodGit.staged.filter.M",
+          "when": "view == goodGit.staged",
+          "group": "2_status@2"
+        },
+        {
+          "command": "goodGit.staged.filter.D",
+          "when": "view == goodGit.staged",
+          "group": "2_status@3"
+        },
+        {
+          "command": "goodGit.staged.filter.R",
+          "when": "view == goodGit.staged",
+          "group": "2_status@4"
+        },
+        {
+          "command": "goodGit.staged.filter.C",
+          "when": "view == goodGit.staged",
+          "group": "2_status@5"
+        },
+        {
+          "command": "goodGit.staged.filter.T",
+          "when": "view == goodGit.staged",
+          "group": "2_status@6"
+        },
+        {
+          "command": "goodGit.branch.filter.all",
+          "when": "view == goodGit.branch",
+          "group": "1_scope"
+        },
+        {
+          "command": "goodGit.branch.filter.A",
+          "when": "view == goodGit.branch",
+          "group": "2_status@1"
+        },
+        {
+          "command": "goodGit.branch.filter.M",
+          "when": "view == goodGit.branch",
+          "group": "2_status@2"
+        },
+        {
+          "command": "goodGit.branch.filter.D",
+          "when": "view == goodGit.branch",
+          "group": "2_status@3"
+        },
+        {
+          "command": "goodGit.branch.filter.R",
+          "when": "view == goodGit.branch",
+          "group": "2_status@4"
+        },
+        {
+          "command": "goodGit.branch.filter.C",
+          "when": "view == goodGit.branch",
+          "group": "2_status@5"
+        },
+        {
+          "command": "goodGit.branch.filter.T",
+          "when": "view == goodGit.branch",
+          "group": "2_status@6"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.all",
+          "when": "view == goodGit.pullRequest",
+          "group": "1_scope"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.A",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@1"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.M",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@2"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.D",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@3"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.R",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@4"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.C",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@5"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.T",
+          "when": "view == goodGit.pullRequest",
+          "group": "2_status@6"
+        },
+        {
+          "command": "goodGit.committed.filter.all",
+          "when": "view == goodGit.committed",
+          "group": "1_scope"
+        },
+        {
+          "command": "goodGit.committed.filter.pushed",
+          "when": "view == goodGit.committed",
+          "group": "2_status@1"
+        },
+        {
+          "command": "goodGit.committed.filter.unpushed",
+          "when": "view == goodGit.committed",
+          "group": "2_status@2"
+        },
+        {
+          "command": "goodGit.committed.filter.unknown",
+          "when": "view == goodGit.committed",
+          "group": "2_status@3"
+        }
       ],
       "view/title": [
-        { "submenu": "goodGit.filters", "when": "view =~ /^goodGit\\./", "group": "navigation@3" },
+        {
+          "submenu": "goodGit.filters",
+          "when": "view =~ /^goodGit\\./",
+          "group": "navigation@3"
+        },
         {
           "command": "goodGit.refresh",
           "when": "view =~ /^goodGit\\./",
           "group": "navigation@1"
         },
         {
-          "command": "goodGit.viewAsTree",
-          "when": "view =~ /^goodGit\\./ && config.goodGit.fileLayout != tree",
+          "command": "goodGit.files.viewAsTree",
+          "when": "view == goodGit.files && goodGit.files.fileLayout != tree",
           "group": "navigation@2"
         },
         {
-          "command": "goodGit.viewAsList",
-          "when": "view =~ /^goodGit\\./ && config.goodGit.fileLayout == tree",
+          "command": "goodGit.files.viewAsList",
+          "when": "view == goodGit.files && goodGit.files.fileLayout == tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.staged.viewAsTree",
+          "when": "view == goodGit.staged && goodGit.staged.fileLayout != tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.staged.viewAsList",
+          "when": "view == goodGit.staged && goodGit.staged.fileLayout == tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.branch.viewAsTree",
+          "when": "view == goodGit.branch && goodGit.branch.fileLayout != tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.branch.viewAsList",
+          "when": "view == goodGit.branch && goodGit.branch.fileLayout == tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.pullRequest.viewAsTree",
+          "when": "view == goodGit.pullRequest && goodGit.pullRequest.fileLayout != tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.pullRequest.viewAsList",
+          "when": "view == goodGit.pullRequest && goodGit.pullRequest.fileLayout == tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.committed.viewAsTree",
+          "when": "view == goodGit.committed && goodGit.committed.fileLayout != tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "goodGit.committed.viewAsList",
+          "when": "view == goodGit.committed && goodGit.committed.fileLayout == tree",
           "group": "navigation@2"
         }
       ],
       "view/item/context": [
         {
           "command": "goodGit.openFile",
-          "when": "view =~ /^goodGit\\./ && viewItem == workingFile",
+          "when": "view =~ /^goodGit\\./ && (viewItem == workingFile || viewItem == revisionFile)",
+          "group": "inline"
+        },
+        {
+          "command": "goodGit.openComparison",
+          "when": "view =~ /^goodGit\\./ && (viewItem == workingFile || viewItem == revisionFile)",
           "group": "inline"
         },
         {
@@ -208,47 +595,196 @@
         }
       ],
       "commandPalette": [
-        { "command": "goodGit.files.filter.all", "when": "false" },
-        { "command": "goodGit.files.filter.tracked", "when": "false" },
-        { "command": "goodGit.files.filter.?", "when": "false" },
-        { "command": "goodGit.files.filter.U", "when": "false" },
-        { "command": "goodGit.files.filter.A", "when": "false" },
-        { "command": "goodGit.files.filter.M", "when": "false" },
-        { "command": "goodGit.files.filter.D", "when": "false" },
-        { "command": "goodGit.files.filter.R", "when": "false" },
-        { "command": "goodGit.files.filter.C", "when": "false" },
-        { "command": "goodGit.files.filter.T", "when": "false" },
-        { "command": "goodGit.staged.filter.all", "when": "false" },
-        { "command": "goodGit.staged.filter.A", "when": "false" },
-        { "command": "goodGit.staged.filter.M", "when": "false" },
-        { "command": "goodGit.staged.filter.D", "when": "false" },
-        { "command": "goodGit.staged.filter.R", "when": "false" },
-        { "command": "goodGit.staged.filter.C", "when": "false" },
-        { "command": "goodGit.staged.filter.T", "when": "false" },
-        { "command": "goodGit.branch.filter.all", "when": "false" },
-        { "command": "goodGit.branch.filter.A", "when": "false" },
-        { "command": "goodGit.branch.filter.M", "when": "false" },
-        { "command": "goodGit.branch.filter.D", "when": "false" },
-        { "command": "goodGit.branch.filter.R", "when": "false" },
-        { "command": "goodGit.branch.filter.C", "when": "false" },
-        { "command": "goodGit.branch.filter.T", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.all", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.A", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.M", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.D", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.R", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.C", "when": "false" },
-        { "command": "goodGit.pullRequest.filter.T", "when": "false" },
-        { "command": "goodGit.committed.filter.all", "when": "false" },
-        { "command": "goodGit.committed.filter.pushed", "when": "false" },
-        { "command": "goodGit.committed.filter.unpushed", "when": "false" },
-        { "command": "goodGit.committed.filter.unknown", "when": "false" },
+        {
+          "command": "goodGit.files.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.all",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.tracked",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.?",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.U",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.A",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.M",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.D",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.R",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.C",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.files.filter.T",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.all",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.A",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.M",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.D",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.R",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.C",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.staged.filter.T",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.all",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.A",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.M",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.D",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.R",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.C",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.branch.filter.T",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.all",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.A",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.M",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.D",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.R",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.C",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.filter.T",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.filter.all",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.filter.pushed",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.filter.unpushed",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.committed.filter.unknown",
+          "when": "false"
+        },
         {
           "command": "goodGit.openChange",
           "when": "false"
         },
         {
           "command": "goodGit.openFile",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.openComparison",
           "when": "false"
         },
         {
@@ -267,10 +803,13 @@
         },
         "goodGit.fileLayout": {
           "type": "string",
-          "enum": ["list", "tree"],
+          "enum": [
+            "list",
+            "tree"
+          ],
           "default": "list",
           "scope": "window",
-          "description": "Display changed files as a flat list or a folder tree across all good-git sections."
+          "description": "Default display mode for each section; individual section toggles are saved per workspace."
         },
         "goodGit.historyLimit": {
           "type": "integer",
@@ -289,6 +828,10 @@
   },
   "scripts": {
     "build": "tsc -p .",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.ts\" package.json",
+    "format:check": "prettier --check \"src/**/*.ts\" package.json",
+    "check": "npm run lint && npm run format:check && npm test",
     "test": "npm run build && node --test dist/test/*.test.js",
     "test:host": "npm run build && node dist/test/runHost.js",
     "package": "vsce package --allow-missing-repository --skip-license",
@@ -296,10 +839,16 @@
     "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.95.0",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.7.1",
-    "typescript": "^7.0.2"
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
   }
 }
