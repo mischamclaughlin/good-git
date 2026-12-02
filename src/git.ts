@@ -24,19 +24,24 @@ export interface Commit {
 
 export function run(cwd: string, executable: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(executable, args, {
-      cwd,
-      encoding: 'utf8',
-      timeout: 30_000,
-      maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' },
-    }, (error, stdout, stderr) => {
-      if (error) {
-        reject(new Error(stderr.trim() || error.message));
-      } else {
-        resolve(stdout);
-      }
-    });
+    execFile(
+      executable,
+      args,
+      {
+        cwd,
+        encoding: 'utf8',
+        timeout: 30_000,
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' },
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(new Error(stderr.trim() || error.message));
+        } else {
+          resolve(stdout);
+        }
+      },
+    );
   });
 }
 
@@ -117,8 +122,11 @@ export async function recentCommits(root: string, limit: number): Promise<Commit
   const result: Commit[] = [];
   for (let index = 0; index + 4 < tokens.length; index += 5) {
     result.push({
-      hash: tokens[index]!, shortHash: tokens[index + 1]!, subject: tokens[index + 2]!,
-      author: tokens[index + 3]!, date: tokens[index + 4]!,
+      hash: tokens[index]!,
+      shortHash: tokens[index + 1]!,
+      subject: tokens[index + 2]!,
+      author: tokens[index + 3]!,
+      date: tokens[index + 4]!,
     });
   }
   return result;
@@ -133,14 +141,36 @@ export async function commitFiles(root: string, hash: string): Promise<{ parent?
   return { parent, files: parseDiff(await git(root, args)) };
 }
 
-export async function branchFiles(root: string, head: string, configuredBase?: string): Promise<{ base: string; reference: string; files: ChangedFile[] }> {
-  const defaultBranch = await git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).then(value => value.trim(), () => undefined);
-  const candidates = configuredBase ? [configuredBase] : [defaultBranch, 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'].filter((value): value is string => !!value);
+export async function branchFiles(
+  root: string,
+  head: string,
+  configuredBase?: string,
+): Promise<{ base: string; reference: string; files: ChangedFile[] }> {
+  const defaultBranch = await git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).then(
+    (value) => value.trim(),
+    () => undefined,
+  );
+  const candidates = configuredBase
+    ? [configuredBase]
+    : [
+        defaultBranch,
+        'refs/remotes/origin/main',
+        'refs/remotes/origin/master',
+        'refs/heads/main',
+        'refs/heads/master',
+      ].filter((value): value is string => !!value);
   for (const reference of candidates) {
-    const revision = await git(root, ['rev-parse', '--verify', '--end-of-options', `${reference}^{commit}`]).then(value => value.trim(), () => undefined);
+    const revision = await git(root, ['rev-parse', '--verify', '--end-of-options', `${reference}^{commit}`]).then(
+      (value) => value.trim(),
+      () => undefined,
+    );
     if (!revision) continue;
     const base = (await git(root, ['merge-base', revision, head])).trim();
-    return { base, reference, files: parseDiff(await git(root, ['diff', '--name-status', '-z', '-M', base, head, '--'])) };
+    return {
+      base,
+      reference,
+      files: parseDiff(await git(root, ['diff', '--name-status', '-z', '-M', base, head, '--'])),
+    };
   }
   throw new Error('No base branch found. Set goodGit.baseBranch to a local base-branch reference.');
 }

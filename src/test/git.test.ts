@@ -3,7 +3,16 @@ import * as assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { branchFiles, commitFiles, git, parseDiff, parseStatus, recentCommits, safeFilePath, workingChanges } from '../git';
+import {
+  branchFiles,
+  commitFiles,
+  git,
+  parseDiff,
+  parseStatus,
+  recentCommits,
+  safeFilePath,
+  workingChanges,
+} from '../git';
 
 test('status separates staging, untracked paths, renames, and conflicts', () => {
   const changes = parseStatus('MM file.txt\0?? new file.txt\0RM renamed.txt\0old.txt\0 D gone.txt\0UU conflict.txt\0');
@@ -40,7 +49,8 @@ test('real Git repository: first commit, rename, staged and working snapshots', 
     const initial = (await recentCommits(root, 10))[0]!;
     assert.equal(initial.subject, 'Initial commit');
     assert.deepEqual(await commitFiles(root, initial.hash), {
-      parent: undefined, files: [{ path: 'original.txt', status: 'A' }],
+      parent: undefined,
+      files: [{ path: 'original.txt', status: 'A' }],
     });
     await rename(path.join(root, 'original.txt'), path.join(root, 'renamed.txt'));
     await git(root, ['add', '-A']);

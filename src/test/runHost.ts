@@ -10,7 +10,10 @@ async function main(): Promise<void> {
   const root = path.join(temp, 'repository');
   try {
     await mkdir(path.join(root, '.vscode'), { recursive: true });
-    await writeFile(path.join(root, '.vscode', 'settings.json'), JSON.stringify({ 'goodGit.github.enabled': false, 'goodGit.baseBranch': 'test-base' }));
+    await writeFile(
+      path.join(root, '.vscode', 'settings.json'),
+      JSON.stringify({ 'goodGit.github.enabled': false, 'goodGit.baseBranch': 'test-base' }),
+    );
     await git(root, ['init']);
     await git(root, ['config', 'user.name', 'Test User']);
     await git(root, ['config', 'user.email', 'test@example.invalid']);
@@ -33,20 +36,36 @@ async function main(): Promise<void> {
     await writeFile(path.join(root, 'src', 'nested', 'example.txt'), 'nested\n');
     await writeFile(path.join(root, 'src', 'sibling.txt'), 'sibling\n');
     await rm(path.join(root, 'deleted.txt'));
-    const executable = process.env.VSCODE_EXECUTABLE_PATH ?? (process.platform === 'darwin'
-      ? ['Code', 'Electron'].map(name => `/Applications/Visual Studio Code.app/Contents/MacOS/${name}`).find(existsSync)
-      : undefined);
+    const executable =
+      process.env.VSCODE_EXECUTABLE_PATH ??
+      (process.platform === 'darwin'
+        ? ['Code', 'Electron']
+            .map((name) => `/Applications/Visual Studio Code.app/Contents/MacOS/${name}`)
+            .find(existsSync)
+        : undefined);
     await runTests({
       extensionDevelopmentPath: path.resolve(__dirname, '../..'),
       extensionTestsPath: path.resolve(__dirname, 'host/index.js'),
       ...(executable ? { vscodeExecutablePath: executable } : {}),
       extensionTestsEnv: { GOOD_GIT_TEST_ROOT: root },
-      launchArgs: [root, '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-extensions',
-        '--user-data-dir', path.join(temp, 'user-data'), '--extensions-dir', path.join(temp, 'extensions')],
+      launchArgs: [
+        root,
+        '--disable-workspace-trust',
+        '--skip-welcome',
+        '--skip-release-notes',
+        '--disable-extensions',
+        '--user-data-dir',
+        path.join(temp, 'user-data'),
+        '--extensions-dir',
+        path.join(temp, 'extensions'),
+      ],
     });
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
 }
 
-void main().catch(error => { console.error(error); process.exitCode = 1; });
+void main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

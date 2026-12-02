@@ -9,6 +9,7 @@ Native, movable VS Code sections for Git files and their diffs:
 - **Commits:** recent commits, expandable into their changed files. Merge commits compare with their first parent.
 
 Click a file to open its working file in the first editor group and its diff in the second. Committed and PR files open the revision snapshot instead, so the view never confuses current local edits with historical content. Deleted files open their previous content. Untracked files show their entire contents as additions. Conflict diffs compare HEAD with the working file; this is not a three-way merge editor.
+Use the inline file actions to open only the file or only its before/after comparison. The comparison action opens the side-by-side diff. File-only opens the working file when available, otherwise the relevant revision snapshot.
 
 ## Run
 
@@ -21,7 +22,7 @@ The sections start in the sidebar with native collapsible headers, matching VS C
 
 For a single repository, files and commits appear directly beneath their section headers. Multiple repositories appear as expandable rows within each section.
 
-Each section header has Refresh, a View as Tree / View as List toggle, and a Filter dropdown that opens directly from the header. The active option has a checkmark; filtering never opens the Command Palette or a quick picker. Unstaged supports tracked, untracked, conflict, and file-status filters. Staged, Branch Changes, and PR support file-status filters. Commits supports pushed, unpushed, and unknown push status. Filters are independent and saved per workspace; choose All Files or All Commits to reset one. An active filter appears beside the section title. The saved layout applies to file rows in every section, including expanded commits and PRs. Empty file sections remain blank; PR shows lookup status so a missing PR is distinguishable from a failed lookup.
+Each section header has Refresh, an independent View as Tree / View as List toggle, and a Filter dropdown that opens directly from the header. The active option has a checkmark; filtering never opens the Command Palette or a quick picker. Unstaged supports tracked, untracked, conflict, and file-status filters. Staged, Branch Changes, and PR support file-status filters. Commits supports pushed, unpushed, and unknown push status. Filters are independent and saved per workspace; choose All Files or All Commits to reset one. An active filter appears beside the section title. Each section's saved layout applies to its file rows, including expanded commits and PRs. Empty file sections remain blank; PR shows lookup status so a missing PR is distinguishable from a failed lookup.
 
 Branch Changes uses the merge base with the local `origin/HEAD` reference, falling back to `origin/main`, `origin/master`, `main`, or `master`. Set `goodGit.baseBranch` to choose another base reference. No fetch is performed; refresh your local references through your normal Git workflow. If no base can be resolved, only Branch Changes displays an error. On the base branch itself, this section is normally empty.
 

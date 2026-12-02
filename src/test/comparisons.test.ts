@@ -23,5 +23,8 @@ test('deleted files, root commits, renames, and conflicts use correct snapshots'
   const renamed = revisionComparison({ path: 'new', originalPath: 'old', status: 'R' }, 'base', 'head', 'commit');
   assert.equal(renamed.left.path, 'old');
   assert.equal(renamed.right.path, 'new');
-  assert.equal(workingComparison({ path: 'conflict', status: 'U', conflict: true }, 'unstaged', 'abc').left.revision, 'abc');
+  assert.equal(
+    workingComparison({ path: 'conflict', status: 'U', conflict: true }, 'unstaged', 'abc').left.revision,
+    'abc',
+  );
 });

@@ -6,7 +6,7 @@ import { ChangesProvider, type ChangeNode, type GitRepository } from '../../chan
 import { git } from '../../git';
 
 function fileNamed(nodes: ChangeNode[], name: string): Extract<ChangeNode, { kind: 'file' }> {
-  const node = nodes.find(node => node.kind === 'file' && node.file.path === name);
+  const node = nodes.find((node) => node.kind === 'file' && node.file.path === name);
   assert.ok(node && node.kind === 'file', `Expected changed file ${name}`);
   return node;
 }
@@ -14,28 +14,34 @@ function fileNamed(nodes: ChangeNode[], name: string): Extract<ChangeNode, { kin
 export async function run(): Promise<void> {
   const root = process.env.GOOD_GIT_TEST_ROOT;
   assert.ok(root);
-  const gitExtension = vscode.extensions.getExtension<{ getAPI(version: 1): { openRepository(uri: vscode.Uri): Promise<unknown> } }>('vscode.git');
+  const gitExtension = vscode.extensions.getExtension<{
+    getAPI(version: 1): {
+      openRepository(uri: vscode.Uri): Promise<unknown>;
+    };
+  }>('vscode.git');
   assert.ok(gitExtension);
   await (await gitExtension.activate()).getAPI(1).openRepository(vscode.Uri.file(root));
-  const extension = vscode.extensions.getExtension<{ provider: ChangesProvider }>('local.good-git');
+  const extension = vscode.extensions.getExtension<{
+    provider: ChangesProvider;
+  }>('local.good-git');
   assert.ok(extension);
   const { provider } = await extension.activate();
   await provider.refresh();
   await vscode.commands.executeCommand('workbench.view.extension.goodGit');
   const roots = await provider.getChildren();
-  const repo = roots.find(node => node.kind === 'repo' && node.root === root);
+  const repo = roots.find((node) => node.kind === 'repo' && node.root === root);
   assert.ok(repo);
   const groups = await provider.getChildren(repo);
   assert.equal(groups.length, 4);
   const group = (name: string) => {
-    const node = groups.find(node => node.kind === 'group' && node.group === name);
+    const node = groups.find((node) => node.kind === 'group' && node.group === name);
     assert.ok(node);
     return node;
   };
   const unstaged = await provider.getChildren(group('unstaged'));
   const tracked = fileNamed(unstaged, 'tracked.txt');
   const sectionFiles = await provider.getSectionChildren('unstaged');
-  assert.ok(sectionFiles.every(node => node.kind === 'file'));
+  assert.ok(sectionFiles.every((node) => node.kind === 'file'));
   assert.equal(fileNamed(sectionFiles, 'tracked.txt').comparison.title, tracked.comparison.title);
   assert.equal(provider.getTreeItem(tracked).iconPath instanceof vscode.ThemeIcon, true);
   assert.equal((provider.getTreeItem(tracked).iconPath as vscode.ThemeIcon).id, 'file');
@@ -43,52 +49,77 @@ export async function run(): Promise<void> {
   assert.equal((await provider.getSectionChildren('staged', repo)).length, 1);
   assert.deepEqual(await provider.getSectionChildren('pr'), []);
   console.log('PASS: section views flatten single repositories and retain native file icons');
-  const config = vscode.workspace.getConfiguration('goodGit');
-  const previousLayout = config.inspect<string>('fileLayout')?.globalValue;
-  try {
-    await vscode.commands.executeCommand('goodGit.viewAsTree');
-    assert.equal(vscode.workspace.getConfiguration('goodGit').get('fileLayout'), 'tree');
-    const tree = await provider.getSectionChildren('unstaged');
-    const source = tree.find(node => node.kind === 'folder' && node.directory === 'src');
-    assert.ok(source);
-    const sourceChildren = await provider.getSectionChildren('unstaged', source);
-    assert.equal(sourceChildren[0]?.kind, 'folder');
-    const nested = sourceChildren.find(node => node.kind === 'folder' && node.directory === 'src/nested');
-    assert.ok(nested);
-    const nestedFile = fileNamed(await provider.getSectionChildren('unstaged', nested), 'src/nested/example.txt');
-    assert.equal(provider.getTreeItem(nestedFile).description, '?');
-    assert.ok(provider.getTreeItem(nestedFile).command);
-    fileNamed(sourceChildren, 'src/sibling.txt');
-    await vscode.commands.executeCommand('goodGit.viewAsList');
-    const list = await provider.getSectionChildren('unstaged');
-    assert.ok(list.every(node => node.kind === 'file'));
-    assert.equal(provider.getTreeItem(fileNamed(list, 'src/nested/example.txt')).description, 'src/nested  ?');
-    await vscode.commands.executeCommand('goodGit.refresh');
-    const manifest = extension.packageJSON.contributes;
-    assert.equal(manifest.viewsWelcome, undefined);
-    assert.ok(manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.refresh'));
-    console.log('PASS: tree/list commands, nested folders, refresh, and no empty-section buttons');
-  } finally {
-    await config.update('fileLayout', previousLayout, vscode.ConfigurationTarget.Global);
-  }
+  await vscode.commands.executeCommand('goodGit.files.viewAsTree');
+  assert.equal(provider.getSectionLayout('unstaged'), 'tree');
+  assert.equal(provider.getSectionLayout('staged'), 'list');
+  const tree = await provider.getSectionChildren('unstaged');
+  const source = tree.find((node) => node.kind === 'folder' && node.directory === 'src');
+  assert.ok(source);
+  const sourceChildren = await provider.getSectionChildren('unstaged', source);
+  assert.equal(sourceChildren[0]?.kind, 'folder');
+  const nested = sourceChildren.find((node) => node.kind === 'folder' && node.directory === 'src/nested');
+  assert.ok(nested);
+  const nestedFile = fileNamed(await provider.getSectionChildren('unstaged', nested), 'src/nested/example.txt');
+  assert.equal(provider.getTreeItem(nestedFile, 'unstaged').description, '?');
+  assert.ok(provider.getTreeItem(nestedFile, 'unstaged').command);
+  fileNamed(sourceChildren, 'src/sibling.txt');
+  await vscode.commands.executeCommand('goodGit.files.viewAsList');
+  const list = await provider.getSectionChildren('unstaged');
+  assert.ok(list.every((node) => node.kind === 'file'));
+  assert.equal(
+    provider.getTreeItem(fileNamed(list, 'src/nested/example.txt'), 'unstaged').description,
+    'src/nested  ?',
+  );
+  await vscode.commands.executeCommand('goodGit.refresh');
+  const manifest = extension.packageJSON.contributes;
+  assert.equal(manifest.viewsWelcome, undefined);
+  assert.ok(manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.refresh'));
+  assert.ok(
+    manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.staged.viewAsTree'),
+  );
+  console.log('PASS: independent tree/list commands, nested folders, refresh, and no empty-section buttons');
   const left = await vscode.workspace.openTextDocument(provider.snapshots.uri(root, tracked.comparison.left));
   const right = await vscode.workspace.openTextDocument(provider.snapshots.uri(root, tracked.comparison.right));
   assert.equal(left.getText(), 'staged\n');
   assert.equal(right.getText(), 'working\n');
   await vscode.commands.executeCommand('goodGit.openChange', tracked);
-  const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs);
-  assert.ok(tabs.some(tab => tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath === path.join(root, 'tracked.txt')));
+  const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
+  assert.ok(
+    tabs.some(
+      (tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath === path.join(root, 'tracked.txt'),
+    ),
+  );
   const diff = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   assert.ok(diff instanceof vscode.TabInputTextDiff);
   assert.equal(diff.original.toString(), left.uri.toString());
   assert.equal(diff.modified.toString(), right.uri.toString());
   console.log('PASS: native view, working file editor, and index-to-working diff');
 
+  await vscode.commands.executeCommand('goodGit.openFile', tracked);
+  const workingFileTab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(workingFileTab instanceof vscode.TabInputText);
+  assert.equal(workingFileTab.uri.fsPath, path.join(root, 'tracked.txt'));
+  await vscode.commands.executeCommand('goodGit.openComparison', tracked);
+  const comparisonOnly = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(comparisonOnly instanceof vscode.TabInputTextDiff);
+  assert.equal(comparisonOnly.original.toString(), left.uri.toString());
+  assert.equal(comparisonOnly.modified.toString(), right.uri.toString());
+  console.log('PASS: file-only and comparison-only row actions');
+
   const staged = fileNamed(await provider.getChildren(group('staged')), 'tracked.txt');
-  assert.equal((await vscode.workspace.openTextDocument(provider.snapshots.uri(root, staged.comparison.left))).getText(), 'committed\n');
-  assert.equal((await vscode.workspace.openTextDocument(provider.snapshots.uri(root, staged.comparison.right))).getText(), 'staged\n');
+  assert.equal(
+    (await vscode.workspace.openTextDocument(provider.snapshots.uri(root, staged.comparison.left))).getText(),
+    'committed\n',
+  );
+  assert.equal(
+    (await vscode.workspace.openTextDocument(provider.snapshots.uri(root, staged.comparison.right))).getText(),
+    'staged\n',
+  );
   const untracked = fileNamed(await provider.getChildren(group('unstaged')), 'untracked.txt');
-  assert.equal(await provider.snapshots.provideTextDocumentContent(provider.snapshots.uri(root, untracked.comparison.left)), '');
+  assert.equal(
+    await provider.snapshots.provideTextDocumentContent(provider.snapshots.uri(root, untracked.comparison.left)),
+    '',
+  );
   const deleted = fileNamed(unstaged, 'deleted.txt');
   await vscode.commands.executeCommand('goodGit.openChange', deleted);
   const deletedDiff = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -98,20 +129,46 @@ export async function run(): Promise<void> {
   console.log('PASS: staged, untracked, and deleted file snapshots');
 
   const contributions = extension.packageJSON.contributes;
-  assert.ok(contributions.menus['view/title'].some((entry: { submenu?: string }) => entry.submenu === 'goodGit.filters'));
+  assert.ok(
+    contributions.menus['view/title'].some((entry: { submenu?: string }) => entry.submenu === 'goodGit.filters'),
+  );
   const registeredCommands = await vscode.commands.getCommands(true);
-  for (const entry of contributions.menus['goodGit.filters'] as { command: string; when: string }[]) {
+  assert.ok(registeredCommands.includes('goodGit.openFile'));
+  assert.ok(registeredCommands.includes('goodGit.openComparison'));
+  assert.ok(
+    contributions.menus['view/item/context'].some((entry: { command: string }) => entry.command === 'goodGit.openFile'),
+  );
+  assert.ok(
+    contributions.menus['view/item/context'].some(
+      (entry: { command: string }) => entry.command === 'goodGit.openComparison',
+    ),
+  );
+  for (const entry of contributions.menus['goodGit.filters'] as {
+    command: string;
+    when: string;
+  }[]) {
     assert.ok(registeredCommands.includes(entry.command), `Missing filter handler: ${entry.command}`);
-    const command = contributions.commands.find((candidate: { command: string }) => candidate.command === entry.command);
+    const command = contributions.commands.find(
+      (candidate: { command: string }) => candidate.command === entry.command,
+    );
     assert.ok(command?.toggled, `Missing active-filter checkmark: ${entry.command}`);
-    assert.ok(contributions.menus.commandPalette.some((candidate: { command: string; when: string }) => candidate.command === entry.command && candidate.when === 'false'));
+    assert.ok(
+      contributions.menus.commandPalette.some(
+        (candidate: { command: string; when: string }) =>
+          candidate.command === entry.command && candidate.when === 'false',
+      ),
+    );
   }
   await vscode.commands.executeCommand('goodGit.files.filter.?');
   assert.equal(provider.getSectionFilter('unstaged'), '?');
-  assert.ok((await provider.getSectionChildren('unstaged')).every(node => node.kind === 'file' && node.file.status === '?'));
+  assert.ok(
+    (await provider.getSectionChildren('unstaged')).every((node) => node.kind === 'file' && node.file.status === '?'),
+  );
   await vscode.commands.executeCommand('goodGit.files.filter.tracked');
   assert.equal(provider.getSectionFilter('unstaged'), 'tracked');
-  assert.ok((await provider.getSectionChildren('unstaged')).every(node => node.kind === 'file' && node.file.status !== '?'));
+  assert.ok(
+    (await provider.getSectionChildren('unstaged')).every((node) => node.kind === 'file' && node.file.status !== '?'),
+  );
   await vscode.commands.executeCommand('goodGit.files.filter.all');
   await vscode.commands.executeCommand('goodGit.staged.filter.D');
   assert.deepEqual(await provider.getSectionChildren('staged'), []);
@@ -129,15 +186,25 @@ export async function run(): Promise<void> {
   const branchRename = fileNamed(branchChanges, 'renamed.txt');
   assert.equal(branchRename.workingFile, undefined);
   assert.equal(branchRename.file.status, 'R');
+  await vscode.commands.executeCommand('goodGit.openFile', branchRename);
+  const revisionTab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(revisionTab instanceof vscode.TabInputText);
+  assert.equal(revisionTab.uri.toString(), provider.snapshots.uri(root, branchRename.comparison.right).toString());
   await vscode.commands.executeCommand('goodGit.openChange', branchRename);
-  assert.equal((await vscode.workspace.openTextDocument(provider.snapshots.uri(root, branchRename.comparison.right))).getText(), 'rename me\n');
+  assert.equal(
+    (await vscode.workspace.openTextDocument(provider.snapshots.uri(root, branchRename.comparison.right))).getText(),
+    'rename me\n',
+  );
   await vscode.commands.executeCommand('goodGit.branch.filter.M');
   assert.deepEqual(await provider.getSectionChildren('branch'), []);
   await vscode.commands.executeCommand('goodGit.branch.filter.all');
   await vscode.commands.executeCommand('goodGit.pullRequest.filter.A');
   assert.equal(provider.getSectionFilter('pr'), 'A');
   await vscode.commands.executeCommand('goodGit.pullRequest.filter.all');
-  assert.deepEqual(extension.packageJSON.contributes.views.goodGit.map((view: { name: string }) => view.name), ['Unstaged', 'Staged', 'Branch Changes', 'PR', 'Commits']);
+  assert.deepEqual(
+    extension.packageJSON.contributes.views.goodGit.map((view: { name: string }) => view.name),
+    ['Unstaged', 'Staged', 'Branch Changes', 'PR', 'Commits'],
+  );
   console.log('PASS: panel dropdown commands, checked menu contributions, independent filters, and branch snapshots');
 
   const commits = await provider.getChildren(group('committed'));
@@ -155,10 +222,15 @@ export async function run(): Promise<void> {
   console.log('PASS: committed rename and root-commit diffs');
 
   const updated = new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(() => { listener.dispose(); reject(new Error('Index document did not refresh.')); }, 10_000);
-    const listener = vscode.workspace.onDidChangeTextDocument(event => {
+    const timeout = setTimeout(() => {
+      listener.dispose();
+      reject(new Error('Index document did not refresh.'));
+    }, 10_000);
+    const listener = vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document.uri.toString() === left.uri.toString() && event.document.getText() === 'restaged\n') {
-        clearTimeout(timeout); listener.dispose(); resolve();
+        clearTimeout(timeout);
+        listener.dispose();
+        resolve();
       }
     });
   });
@@ -172,32 +244,59 @@ export async function run(): Promise<void> {
   const repositoryEvents = new vscode.EventEmitter<GitRepository>();
   const changeEvents = new vscode.EventEmitter<void>();
   let lookupResult: () => Promise<import('../../github').PullRequest | undefined> = async () => undefined;
-  const prProvider = new ChangesProvider({
-    repositories: [{ rootUri: vscode.Uri.file(root), state: { onDidChange: changeEvents.event } }],
-    onDidOpenRepository: repositoryEvents.event,
-    onDidCloseRepository: repositoryEvents.event,
-  }, async () => lookupResult());
+  const prProvider = new ChangesProvider(
+    {
+      repositories: [
+        {
+          rootUri: vscode.Uri.file(root),
+          state: { onDidChange: changeEvents.event },
+        },
+      ],
+      onDidOpenRepository: repositoryEvents.event,
+      onDidCloseRepository: repositoryEvents.event,
+    },
+    async () => lookupResult(),
+  );
   try {
-    await vscode.workspace.getConfiguration('goodGit').update('github.enabled', true, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace
+      .getConfiguration('goodGit')
+      .update('github.enabled', true, vscode.ConfigurationTarget.Workspace);
     await prProvider.refresh(true);
     const empty = await prProvider.getSectionChildren('pr');
     assert.equal(empty.length, 1);
     assert.ok(empty[0]?.kind === 'message' && empty[0].label.startsWith('No open PR for '));
-    lookupResult = async () => { throw new Error('gh authentication required'); };
+    lookupResult = async () => {
+      throw new Error('gh authentication required');
+    };
     await prProvider.refresh(true);
     const unavailable = await prProvider.getSectionChildren('pr');
     assert.ok(unavailable[0]?.kind === 'message' && unavailable[0].detail?.includes('gh authentication required'));
     let finishLookup!: (pr: import('../../github').PullRequest) => void;
     let lookupStarted!: () => void;
-    const started = new Promise<void>(resolve => { lookupStarted = resolve; });
-    const pending = new Promise<import('../../github').PullRequest>(resolve => { finishLookup = resolve; });
-    lookupResult = () => { lookupStarted(); return pending; };
+    const started = new Promise<void>((resolve) => {
+      lookupStarted = resolve;
+    });
+    const pending = new Promise<import('../../github').PullRequest>((resolve) => {
+      finishLookup = resolve;
+    });
+    lookupResult = () => {
+      lookupStarted();
+      return pending;
+    };
     const refreshing = prProvider.refresh(true);
     await started;
     prProvider.setSectionFilter('pr', 'M');
     const loading = await prProvider.getSectionChildren('pr');
     assert.ok(loading[0]?.kind === 'message' && loading[0].label === 'Checking for an open PR...');
-    finishLookup({ number: 42, title: 'Test PR', url: 'https://github.example.com/team/repo/pull/42', state: 'OPEN', base: 'a'.repeat(40), head: 'b'.repeat(40), remote: { host: 'github.example.com', name: 'team/repo' } });
+    finishLookup({
+      number: 42,
+      title: 'Test PR',
+      url: 'https://github.example.com/team/repo/pull/42',
+      state: 'OPEN',
+      base: 'a'.repeat(40),
+      head: 'b'.repeat(40),
+      remote: { host: 'github.example.com', name: 'team/repo' },
+    });
     await refreshing;
     const found = await prProvider.getSectionChildren('pr');
     assert.ok(found[0]?.kind === 'pr' && found[0].pr.number === 42);
@@ -206,6 +305,8 @@ export async function run(): Promise<void> {
     prProvider.dispose();
     repositoryEvents.dispose();
     changeEvents.dispose();
-    await vscode.workspace.getConfiguration('goodGit').update('github.enabled', false, vscode.ConfigurationTarget.Workspace);
+    await vscode.workspace
+      .getConfiguration('goodGit')
+      .update('github.enabled', false, vscode.ConfigurationTarget.Workspace);
   }
 }
