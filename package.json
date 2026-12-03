@@ -320,8 +320,9 @@
       },
       {
         "command": "goodGit.openChange",
-        "title": "Open File and Diff",
-        "category": "good-git"
+        "title": "Open File and Comparison",
+        "category": "good-git",
+        "icon": "$(open-preview)"
       },
       {
         "command": "goodGit.openFile",
@@ -336,10 +337,43 @@
         "icon": "$(diff)"
       },
       {
+        "command": "goodGit.changeComparisonTarget",
+        "title": "Change Comparison Target",
+        "category": "good-git",
+        "icon": "$(git-compare)",
+        "enablement": "goodGit.branchComparisonActive"
+      },
+      {
+        "command": "goodGit.selectComparisonBase",
+        "title": "Select Comparison Base",
+        "category": "good-git",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "goodGit.compareWithBase",
+        "title": "Compare with Base Branch",
+        "category": "good-git",
+        "icon": "$(diff)"
+      },
+      {
         "command": "goodGit.openPullRequest",
         "title": "Open Pull Request in Browser",
         "category": "good-git",
         "icon": "$(link-external)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "goodGit.compareWithBase",
+        "key": "ctrl+k ctrl+g",
+        "mac": "cmd+k cmd+g",
+        "when": "editorTextFocus || focusedView =~ /^goodGit\\./"
+      },
+      {
+        "command": "workbench.action.closeActiveEditor",
+        "key": "ctrl+k ctrl+g",
+        "mac": "cmd+k cmd+g",
+        "when": "isInDiffEditor && goodGit.branchComparisonActive"
       }
     ],
     "submenus": [
@@ -527,7 +561,19 @@
           "group": "2_status@3"
         }
       ],
+      "editor/title": [
+        {
+          "command": "goodGit.changeComparisonTarget",
+          "when": "goodGit.branchComparisonActive && isInDiffEditor",
+          "group": "navigation@1"
+        }
+      ],
       "view/title": [
+        {
+          "command": "goodGit.selectComparisonBase",
+          "when": "view == goodGit.branch",
+          "group": "navigation@0"
+        },
         {
           "command": "goodGit.pullRequest.hideViewed",
           "when": "view == goodGit.pullRequest && !goodGit.pullRequest.hideViewed",
@@ -601,14 +647,14 @@
       ],
       "view/item/context": [
         {
-          "command": "goodGit.openFile",
-          "when": "view =~ /^goodGit\\./ && (viewItem == workingFile || viewItem == revisionFile)",
-          "group": "inline"
-        },
-        {
           "command": "goodGit.openComparison",
           "when": "view =~ /^goodGit\\./ && (viewItem == workingFile || viewItem == revisionFile)",
-          "group": "inline"
+          "group": "inline@1"
+        },
+        {
+          "command": "goodGit.openChange",
+          "when": "view =~ /^goodGit\\./ && (viewItem == workingFile || viewItem == revisionFile)",
+          "group": "inline@2"
         },
         {
           "command": "goodGit.openPullRequest",
@@ -828,8 +874,8 @@
       "properties": {
         "goodGit.baseBranch": {
           "type": "string",
-          "default": "",
-          "description": "Base reference for Branch Changes. Empty uses origin/HEAD, origin/main, origin/master, main, or master, in that order. Uses local references only."
+          "default": "master",
+          "description": "Base reference for Branch Changes. Defaults to master, preferring origin/master when available. Choose another branch using Compare Against in Branch Changes. Uses local references only."
         },
         "goodGit.fileLayout": {
           "type": "string",
