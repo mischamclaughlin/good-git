@@ -301,6 +301,18 @@
         "icon": "$(list-flat)"
       },
       {
+        "command": "goodGit.pullRequest.hideViewed",
+        "title": "Hide Viewed Files",
+        "category": "good-git",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "goodGit.pullRequest.showViewed",
+        "title": "Show Viewed Files",
+        "category": "good-git",
+        "icon": "$(eye-closed)"
+      },
+      {
         "command": "goodGit.refresh",
         "title": "Refresh",
         "category": "good-git",
@@ -517,6 +529,16 @@
       ],
       "view/title": [
         {
+          "command": "goodGit.pullRequest.hideViewed",
+          "when": "view == goodGit.pullRequest && !goodGit.pullRequest.hideViewed",
+          "group": "navigation@0"
+        },
+        {
+          "command": "goodGit.pullRequest.showViewed",
+          "when": "view == goodGit.pullRequest && goodGit.pullRequest.hideViewed",
+          "group": "navigation@0"
+        },
+        {
           "submenu": "goodGit.filters",
           "when": "view =~ /^goodGit\\./",
           "group": "navigation@3"
@@ -595,6 +617,14 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "goodGit.pullRequest.hideViewed",
+          "when": "false"
+        },
+        {
+          "command": "goodGit.pullRequest.showViewed",
+          "when": "false"
+        },
         {
           "command": "goodGit.files.viewAsTree",
           "when": "false"

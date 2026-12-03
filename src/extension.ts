@@ -10,7 +10,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
   const extension = vscode.extensions.getExtension<GitExports>('vscode.git');
   if (!extension) throw new Error("Enable VS Code's built-in Git extension to use good-git.");
   const exports = await extension.activate();
-  const provider = new ChangesProvider(exports.getAPI(1));
+  const provider = new ChangesProvider(exports.getAPI(1), undefined, context.workspaceState);
   const guard = (action: (node: ChangeNode) => Promise<unknown>) => async (node: ChangeNode) => {
     try {
       await action(node);
@@ -60,6 +60,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
         getChildren: (node) => provider.getSectionChildren(section.group, node),
       },
       showCollapseAll: true,
+      manageCheckboxStateManually: section.group === 'pr',
     });
     const updateDescription = () => {
       const filter = provider.getSectionFilter(section.group);
@@ -97,6 +98,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
     );
     await vscode.commands.executeCommand('setContext', `${section.id}.fileLayout`, layout);
     context.subscriptions.push(view);
+    if (section.group === 'pr') {
+      const setHideViewed = async (hide: boolean) => {
+        provider.setHideViewed(hide);
+        await vscode.commands.executeCommand('setContext', 'goodGit.pullRequest.hideViewed', hide);
+        await context.workspaceState.update('goodGit.pullRequest.hideViewed', hide);
+      };
+      await setHideViewed(context.workspaceState.get<boolean>('goodGit.pullRequest.hideViewed', false));
+      context.subscriptions.push(
+        view.onDidChangeCheckboxState((event) => {
+          void provider.setViewed(event.items).catch((error) => {
+            void vscode.window.showErrorMessage(`good-git: ${String(error)}`);
+          });
+        }),
+        vscode.commands.registerCommand('goodGit.pullRequest.hideViewed', () => setHideViewed(true)),
+        vscode.commands.registerCommand('goodGit.pullRequest.showViewed', () => setHideViewed(false)),
+      );
+    }
     for (const nextLayout of ['tree', 'list'] as const) {
       const suffix = nextLayout === 'tree' ? 'viewAsTree' : 'viewAsList';
       context.subscriptions.push(

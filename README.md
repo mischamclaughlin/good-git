@@ -34,6 +34,8 @@ Push your branch and create a PR using your normal workflow. A push alone does n
 
 The lookup explicitly requests an open PR for the current branch. The PR section shows when a lookup is running or no open PR matches. Set `goodGit.github.enabled` to `false` to use local Git only. Local changes remain available if `gh` is missing or unauthenticated; the PR section displays an unavailable row with the error in its tooltip. Check `gh auth status` in that repository's terminal if authentication fails, then use Refresh.
 
+PR file rows have a **Viewed** checkbox. Use the eye button in the PR section header to hide or show viewed files, independently of the file-status filter and tree/list layout. Viewed marks and the visibility setting are saved in this workspace only, not synced to GitHub. Marks apply to the PR's current base and head revisions; a new push or base revision starts with unchecked files. Opening a file does not automatically mark it as viewed.
+
 ## Settings
 
 | Setting | Default | Meaning |

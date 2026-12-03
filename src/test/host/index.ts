@@ -133,6 +133,16 @@ export async function run(): Promise<void> {
     contributions.menus['view/title'].some((entry: { submenu?: string }) => entry.submenu === 'goodGit.filters'),
   );
   const registeredCommands = await vscode.commands.getCommands(true);
+  for (const command of ['goodGit.pullRequest.hideViewed', 'goodGit.pullRequest.showViewed']) {
+    assert.ok(registeredCommands.includes(command));
+    assert.ok(
+      contributions.menus['view/title'].some(
+        (entry: { command: string; when: string }) =>
+          entry.command === command && entry.when.includes('view == goodGit.pullRequest'),
+      ),
+    );
+    await vscode.commands.executeCommand(command);
+  }
   assert.ok(registeredCommands.includes('goodGit.openFile'));
   assert.ok(registeredCommands.includes('goodGit.openComparison'));
   assert.ok(
@@ -244,6 +254,14 @@ export async function run(): Promise<void> {
   const repositoryEvents = new vscode.EventEmitter<GitRepository>();
   const changeEvents = new vscode.EventEmitter<void>();
   let lookupResult: () => Promise<import('../../github').PullRequest | undefined> = async () => undefined;
+  const savedReviewState = new Map<string, unknown>();
+  const reviewState: vscode.Memento = {
+    get: <T>(key: string, defaultValue?: T) => (savedReviewState.get(key) ?? defaultValue) as T,
+    update: async (key, value) => {
+      savedReviewState.set(key, value);
+    },
+    keys: () => [...savedReviewState.keys()],
+  };
   const prProvider = new ChangesProvider(
     {
       repositories: [
@@ -256,6 +274,15 @@ export async function run(): Promise<void> {
       onDidCloseRepository: repositoryEvents.event,
     },
     async () => lookupResult(),
+    reviewState,
+    async () => ({
+      base: 'a'.repeat(40),
+      files: [
+        { path: 'src/reviewed.txt', status: 'M' },
+        { path: 'src/pending.txt', status: 'M' },
+        { path: 'new.txt', status: 'A' },
+      ],
+    }),
   );
   try {
     await vscode.workspace
@@ -301,6 +328,58 @@ export async function run(): Promise<void> {
     const found = await prProvider.getSectionChildren('pr');
     assert.ok(found[0]?.kind === 'pr' && found[0].pr.number === 42);
     console.log('PASS: PR section shows loading, no-match, errors, and successful lookup under file filters');
+    const prNode = found[0];
+    const prFiles = await prProvider.getSectionChildren('pr', prNode);
+    assert.equal(prFiles.length, 2);
+    const reviewed = fileNamed(prFiles, 'src/reviewed.txt');
+    const checkboxState = (provider: ChangesProvider, node: ChangeNode) => {
+      const checkbox = provider.getTreeItem(node, 'pr').checkboxState;
+      assert.ok(checkbox && typeof checkbox === 'object');
+      return checkbox.state;
+    };
+    assert.equal(checkboxState(prProvider, reviewed), vscode.TreeItemCheckboxState.Unchecked);
+    assert.equal(provider.getTreeItem(tracked).checkboxState, undefined);
+    await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Checked]]);
+    assert.equal(checkboxState(prProvider, reviewed), vscode.TreeItemCheckboxState.Checked);
+    lookupResult = async () => prNode.pr;
+    await prProvider.refresh(true);
+    const refreshed = fileNamed(await prProvider.getSectionChildren('pr', prNode), 'src/reviewed.txt');
+    assert.equal(checkboxState(prProvider, refreshed), vscode.TreeItemCheckboxState.Checked);
+    const restored = new ChangesProvider(
+      { repositories: [], onDidOpenRepository: repositoryEvents.event, onDidCloseRepository: repositoryEvents.event },
+      undefined,
+      reviewState,
+    );
+    try {
+      assert.equal(checkboxState(restored, refreshed), vscode.TreeItemCheckboxState.Checked);
+    } finally {
+      restored.dispose();
+    }
+    prProvider.setHideViewed(true);
+    assert.deepEqual(
+      (await prProvider.getSectionChildren('pr', prNode)).map((node) => node.kind === 'file' && node.file.path),
+      ['src/pending.txt'],
+    );
+    prProvider.setSectionLayout('pr', 'tree');
+    const folders = await prProvider.getSectionChildren('pr', prNode);
+    assert.equal(folders.length, 1);
+    assert.ok(folders[0]?.kind === 'folder');
+    assert.equal((await prProvider.getSectionChildren('pr', folders[0])).length, 1);
+    await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Unchecked]]);
+    assert.equal((await prProvider.getSectionChildren('pr', folders[0])).length, 1);
+    const unhidden = await prProvider.getSectionChildren('pr', prNode);
+    assert.equal((await prProvider.getSectionChildren('pr', unhidden[0])).length, 2);
+    await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Checked]]);
+    const newRevision = { ...reviewed, pullRequest: { ...prNode.pr, head: 'c'.repeat(40) } };
+    assert.equal(checkboxState(prProvider, newRevision), vscode.TreeItemCheckboxState.Unchecked);
+    const otherPr = { ...reviewed, pullRequest: { ...prNode.pr, url: 'https://github.example.com/team/repo/pull/43' } };
+    assert.equal(checkboxState(prProvider, otherPr), vscode.TreeItemCheckboxState.Unchecked);
+    prProvider.setHideViewed(false);
+    prProvider.setSectionLayout('pr', 'list');
+    assert.equal((await prProvider.getSectionChildren('pr', prNode)).length, 2);
+    prProvider.setSectionFilter('pr', 'all');
+    assert.equal((await prProvider.getSectionChildren('pr', prNode)).length, 3);
+    console.log('PASS: PR Viewed checkboxes persist, filter in list/tree layouts, and reset for new PR revisions');
   } finally {
     prProvider.dispose();
     repositoryEvents.dispose();

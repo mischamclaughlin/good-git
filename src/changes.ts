@@ -66,6 +66,7 @@ export type ChangeNode =
       file: ChangedFile;
       comparison: Comparison;
       workingFile?: string;
+      pullRequest?: PullRequest;
     }
   | { kind: 'message'; label: string; detail?: string };
 
@@ -87,6 +88,8 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
   private readonly prFilesCache = new Map<string, Promise<{ base: string; files: ChangedFile[] }>>();
   private readonly filters = new Map<Group, string>();
   private readonly layouts = new Map<Group, 'list' | 'tree'>();
+  private readonly viewedFiles: Set<string>;
+  private hideViewed = false;
   private timer?: ReturnType<typeof setTimeout>;
   private refreshing?: Promise<void>;
   private queued = false;
@@ -101,7 +104,10 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       root: string,
       branch: string,
     ) => Promise<PullRequest | undefined> = currentPullRequest,
+    private readonly workspaceState?: vscode.Memento,
+    private readonly lookupPullRequestFiles: typeof pullRequestFiles = pullRequestFiles,
   ) {
+    this.viewedFiles = new Set(workspaceState?.get<string[]>('goodGit.viewedFiles', []) ?? []);
     this.subscriptions.push(
       api.onDidOpenRepository(() => this.schedule()),
       api.onDidCloseRepository(() => this.schedule()),
@@ -334,6 +340,13 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
     item.contextValue = node.workingFile ? 'workingFile' : 'revisionFile';
     item.iconPath = new vscode.ThemeIcon(node.file.conflict ? 'warning' : 'file');
     item.tooltip = `${node.file.originalPath ? `${node.file.originalPath} -> ` : ''}${node.file.path}\n${node.comparison.title}`;
+    if (node.pullRequest) {
+      item.checkboxState = {
+        state: this.isViewed(node) ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked,
+        tooltip: this.isViewed(node) ? 'Mark as Not Viewed' : 'Mark as Viewed',
+        accessibilityInformation: { label: 'Viewed' },
+      };
+    }
     item.command = {
       command: 'goodGit.openChange',
       title: 'Open File and Diff',
@@ -382,7 +395,38 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
     this.changed.fire(undefined);
   }
 
+  setHideViewed(hide: boolean): void {
+    this.hideViewed = hide;
+    this.changed.fire(undefined);
+  }
+
+  private viewedKey(node: Extract<ChangeNode, { kind: 'file' }>): string {
+    return JSON.stringify([
+      node.root,
+      node.pullRequest?.url,
+      node.pullRequest?.base,
+      node.pullRequest?.head,
+      node.file.path,
+    ]);
+  }
+
+  private isViewed(node: Extract<ChangeNode, { kind: 'file' }>): boolean {
+    return !!node.pullRequest && this.viewedFiles.has(this.viewedKey(node));
+  }
+
+  async setViewed(items: readonly [ChangeNode, vscode.TreeItemCheckboxState][]): Promise<void> {
+    for (const [node, state] of items) {
+      if (node.kind !== 'file' || !node.pullRequest) continue;
+      const key = this.viewedKey(node);
+      if (state === vscode.TreeItemCheckboxState.Checked) this.viewedFiles.add(key);
+      else this.viewedFiles.delete(key);
+    }
+    this.changed.fire(undefined);
+    await this.workspaceState?.update('goodGit.viewedFiles', [...this.viewedFiles]);
+  }
+
   private filterNodes(group: Group, nodes: ChangeNode[]): ChangeNode[] {
+    if (group === 'pr' && this.hideViewed) nodes = nodes.filter((node) => node.kind !== 'file' || !this.isViewed(node));
     const filter = this.getSectionFilter(group);
     if (filter === 'all') return nodes;
     return nodes.filter((node) => {
@@ -554,20 +598,21 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       const key = `${node.root}:${node.pr.number}:${node.pr.base}:${node.pr.head}`;
       let pending = this.prFilesCache.get(key);
       if (!pending) {
-        pending = pullRequestFiles(node.root, node.pr);
+        pending = this.lookupPullRequestFiles(node.root, node.pr);
         this.prFilesCache.set(key, pending);
       }
       const result = await pending.catch((error) => {
         this.prFilesCache.delete(key);
         throw error;
       });
-      return result.files.map((file) =>
-        this.fileNode(
+      return result.files.map((file) => ({
+        ...this.fileNode(
           node.root,
           file,
           revisionComparison(file, result.base, node.pr.head, `PR #${node.pr.number}`, node.pr.remote),
         ),
-      );
+        pullRequest: node.pr,
+      }));
     } catch (error) {
       return [
         {
