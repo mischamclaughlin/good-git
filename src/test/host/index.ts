@@ -284,7 +284,7 @@ export async function run(): Promise<void> {
   );
   assert.equal(
     branchComparison.modified.toString(),
-    provider.snapshots.uri(root, branchRename.comparison.right).toString(),
+    vscode.Uri.file(path.join(root, 'renamed.txt')).toString(),
   );
   console.log('PASS: argument-free Open Comparison compares the active file against the branch base');
   await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
@@ -301,22 +301,38 @@ export async function run(): Promise<void> {
   const snapshotComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   assert.ok(snapshotComparison instanceof vscode.TabInputTextDiff);
   assert.equal(snapshotComparison.modified.toString(), branchComparison.modified.toString());
-  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'tracked.txt')));
+  const liveEditor = await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'tracked.txt')));
+  await liveEditor.edit((edit) => {
+    edit.replace(new vscode.Range(0, 0, liveEditor.document.lineCount, 0), 'unsaved working edit\n');
+  });
+  assert.equal(liveEditor.document.isDirty, true);
   await vscode.commands.executeCommand('goodGit.compareWithBase');
   const unchangedComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   assert.ok(unchangedComparison instanceof vscode.TabInputTextDiff);
   assert.equal((await vscode.workspace.openTextDocument(unchangedComparison.original)).getText(), 'committed\n');
-  assert.equal((await vscode.workspace.openTextDocument(unchangedComparison.modified)).getText(), 'committed\n');
+  assert.equal(unchangedComparison.modified.toString(), liveEditor.document.uri.toString());
+  assert.equal((await vscode.workspace.openTextDocument(unchangedComparison.modified)).getText(), 'unsaved working edit\n');
+  assert.deepEqual(await provider.getSectionChildren('branch'), branchChanges);
+  await provider.changeComparisonTarget('HEAD');
+  const unsavedRetargeted = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(unsavedRetargeted instanceof vscode.TabInputTextDiff);
+  assert.equal(unsavedRetargeted.modified.toString(), liveEditor.document.uri.toString());
+  assert.equal((await vscode.workspace.openTextDocument(unsavedRetargeted.modified)).getText(), 'unsaved working edit\n');
   await vscode.commands.executeCommand('goodGit.compareWithBase');
   assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
-  console.log('PASS: comparison shortcut directly opens snapshot, unchanged, and already-diffed files');
+  await vscode.window.showTextDocument(liveEditor.document);
+  await vscode.commands.executeCommand('workbench.action.files.revert');
+  assert.equal(liveEditor.document.isDirty, false);
+  await provider.refresh();
+  console.log('PASS: comparison shortcut includes unsaved edits without changing committed branch rows');
   await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
   await vscode.commands.executeCommand('goodGit.compareWithBase');
   assert.equal(provider.hasActiveBranchComparison(), true);
   await provider.changeComparisonTarget('HEAD');
   const retargeted = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   assert.ok(retargeted instanceof vscode.TabInputTextDiff);
-  assert.equal(retargeted.original.toString(), retargeted.modified.toString());
+  assert.equal((await vscode.workspace.openTextDocument(retargeted.original)).getText(), 'rename me\n');
+  assert.equal(retargeted.modified.scheme, 'file');
   assert.equal(retargeted.modified.toString(), branchComparison.modified.toString());
   assert.equal(vscode.workspace.getConfiguration('goodGit', vscode.Uri.file(root)).get('baseBranch'), 'test-base');
   await assert.rejects(provider.changeComparisonTarget('missing-target'), /No base branch found/);
@@ -327,7 +343,19 @@ export async function run(): Promise<void> {
   assert.equal(restoredTarget.modified.toString(), branchComparison.modified.toString());
   await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
   assert.equal(provider.hasActiveBranchComparison(), false);
-  console.log('PASS: diff target changes preserve the file and head without altering the default base');
+  console.log('PASS: diff target changes preserve the live file without altering the default base');
+  await provider.openBranchFileComparison(root, 'untracked.txt');
+  const untrackedComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(untrackedComparison instanceof vscode.TabInputTextDiff);
+  assert.equal((await vscode.workspace.openTextDocument(untrackedComparison.original)).getText(), '');
+  assert.equal((await vscode.workspace.openTextDocument(untrackedComparison.modified)).getText(), 'new\n');
+  assert.equal(untrackedComparison.modified.scheme, 'file');
+  await provider.openBranchFileComparison(root, 'deleted.txt');
+  const deletedComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(deletedComparison instanceof vscode.TabInputTextDiff);
+  assert.equal((await vscode.workspace.openTextDocument(deletedComparison.original)).getText(), 'delete me\n');
+  assert.equal((await vscode.workspace.openTextDocument(deletedComparison.modified)).getText(), '');
+  console.log('PASS: live base comparisons handle untracked and deleted working files');
   await vscode.commands.executeCommand('goodGit.openChange', branchRename);
   assert.equal(
     (await vscode.workspace.openTextDocument(provider.snapshots.uri(root, branchRename.comparison.right))).getText(),

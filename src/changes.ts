@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import {
   branchFiles,
   git,
+  parseDiff,
   workingChanges,
   recentCommits,
   commitFiles,
@@ -839,19 +840,30 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       .getConfiguration('goodGit', vscode.Uri.file(root))
       .get<string>('baseBranch', 'master');
     const result = await branchFiles(root, head, reference ?? configuredBase);
-    let file = result.files.find((file) => file.path === filePath);
+    const files = parseDiff(await git(root, ['diff', '--name-status', '-z', '-M', result.base, '--']));
+    let file = files.find((file) => file.path === filePath);
     if (!file) {
-      const exists = await git(root, ['cat-file', '-e', `${head}:${filePath}`]).then(
+      const exists = await git(root, ['cat-file', '-e', `${result.base}:${filePath}`]).then(
         () => true,
         () => false,
       );
-      if (!exists) {
-        void vscode.window.showInformationMessage('good-git: This file is not present in committed HEAD.');
-        return;
-      }
-      file = { path: filePath, status: 'M' };
+      file = { path: filePath, status: exists ? 'M' : 'A' };
     }
     const comparison = revisionComparison(file, result.base, head, `Branch vs ${result.reference}`);
+    const workingUri = vscode.Uri.file(safeFilePath(root, filePath));
+    const exists =
+      vscode.workspace.textDocuments.some(
+        (document) => document.uri.toString() === workingUri.toString() && document.isDirty,
+      ) ||
+      (await vscode.workspace.fs.stat(workingUri).then(
+        () => true,
+        () => false,
+      ));
+    comparison.right = { revision: exists ? 'working' : 'empty', path: filePath };
+    if (!exists && comparison.left.revision === 'empty') {
+      void vscode.window.showInformationMessage('good-git: This file is not present in the base or working tree.');
+      return;
+    }
     const key = JSON.stringify([
       this.snapshots.uri(root, comparison.left).toString(),
       this.snapshots.uri(root, comparison.right).toString(),
