@@ -8,8 +8,14 @@ Native, movable VS Code sections for Git files and their diffs:
 - **PR:** the current branch's open GitHub PR, expandable into files compared with its merge base.
 - **Commits:** recent commits, expandable into their changed files. Merge commits compare with their first parent.
 
-Click a file to open its working file in the first editor group and its diff in the second. Committed and PR files open the revision snapshot instead, so the view never confuses current local edits with historical content. Deleted files open their previous content. Untracked files show their entire contents as additions. Conflict diffs compare HEAD with the working file; this is not a three-way merge editor.
-Use the inline file actions to open only the file or only its before/after comparison. The comparison action opens the side-by-side diff. File-only opens the working file when available, otherwise the relevant revision snapshot.
+Click a file to open only its working file. Committed and PR files open the revision snapshot instead, so the view never confuses current local edits with historical content. Deleted files open their previous content. Untracked files show their entire contents as additions. Conflict diffs compare HEAD with the working file; this is not a three-way merge editor.
+The inline file actions are ordered left to right: **Open Comparison** opens only the before/after diff; **Open File and Comparison** opens the file in the first editor group and its diff in the second. File-only opens the working file when available, otherwise the relevant revision snapshot.
+
+Run **good-git: Compare with Base Branch** from the Command Palette, or press **Cmd+K, Cmd+G** on macOS (**Ctrl+K, Ctrl+G** elsewhere) while an editor or good-git view has focus. It immediately compares the active repository file against the configured base (by default `origin/master`, falling back to local `master`), including revision snapshots and files unchanged on the branch. A changed-file picker appears only when there is no active repository file. The comparison uses merge base to committed HEAD, like a PR review, not the current working copy. Calling **Open Comparison** without a file-row argument uses the same behavior; row actions still open that row's own comparison.
+
+Inside a branch comparison, use **Change Comparison Target** in the diff editor toolbar to select another base branch. The file and compared HEAD revision stay fixed. This changes only that comparison, not the saved default base or the PR target on GitHub. The comparison tab title identifies the selected base.
+
+Opening a comparison keeps the source file's preview tab open as a regular tab. **Cmd+W** (**Ctrl+W** elsewhere) closes only the diff, leaving that file open. In a branch comparison, **Cmd+K, Cmd+G** (**Ctrl+K, Ctrl+G** elsewhere) also closes the diff. Use the shortcut from the file again to reopen against the saved default.
 
 ## Run
 
@@ -24,7 +30,9 @@ For a single repository, files and commits appear directly beneath their section
 
 Each section header has Refresh, an independent View as Tree / View as List toggle, and a Filter dropdown that opens directly from the header. The active option has a checkmark; filtering never opens the Command Palette or a quick picker. Unstaged supports tracked, untracked, conflict, and file-status filters. Staged, Branch Changes, and PR support file-status filters. Commits supports pushed, unpushed, and unknown push status. Filters are independent and saved per workspace; choose All Files or All Commits to reset one. An active filter appears beside the section title. Each section's saved layout applies to its file rows, including expanded commits and PRs. Empty file sections remain blank; PR shows lookup status so a missing PR is distinguishable from a failed lookup.
 
-Branch Changes uses the merge base with the local `origin/HEAD` reference, falling back to `origin/main`, `origin/master`, `main`, or `master`. Set `goodGit.baseBranch` to choose another base reference. No fetch is performed; refresh your local references through your normal Git workflow. If no base can be resolved, only Branch Changes displays an error. On the base branch itself, this section is normally empty.
+Use **Select Comparison Base** in the Branch Changes header to choose a local or remote-tracking branch. The choice is saved in `goodGit.baseBranch` for this workspace (per folder in multi-root workspaces). The default is **master**, preferring `origin/master` when available and falling back to local `master`. If your repository uses `main` or another base, select it explicitly. Comparisons use the merge base with committed HEAD. This does not change the PR's target branch on GitHub. No fetch is performed; refresh your local references through your normal Git workflow. If no base can be resolved, the header selector remains available. On the base branch itself, this section is normally empty.
+
+To compare specifically with master, set `"goodGit.baseBranch": "origin/master"`. Branch Changes can include more files than PR even with identical local and published heads: a stale local base reference can include changes already present in GitHub's base branch. `gh pr checkout` does not guarantee that the base reference is refreshed. Run `git fetch origin` in that repository and refresh good-git. Also confirm the PR targets master, both sections use All Files, and viewed files are shown. The extension's Refresh button rereads references but does not fetch them.
 
 ## GitHub PRs
 
@@ -34,7 +42,9 @@ Push your branch and create a PR using your normal workflow. A push alone does n
 
 The lookup explicitly requests an open PR for the current branch. The PR section shows when a lookup is running or no open PR matches. Set `goodGit.github.enabled` to `false` to use local Git only. Local changes remain available if `gh` is missing or unauthenticated; the PR section displays an unavailable row with the error in its tooltip. Check `gh auth status` in that repository's terminal if authentication fails, then use Refresh.
 
-PR file rows have a **Viewed** checkbox. Use the eye button in the PR section header to hide or show viewed files, independently of the file-status filter and tree/list layout. Viewed marks and the visibility setting are saved in this workspace only, not synced to GitHub. Marks apply to the PR's current base and head revisions; a new push or base revision starts with unchecked files. Opening a file does not automatically mark it as viewed.
+PR file rows have a **Viewed** checkbox synced with your signed-in GitHub user's PR review state through `gh`. Checking or unchecking a file updates GitHub; opening the PR loads marks from GitHub. Review state is cached for up to 60 seconds when loading files; use **Refresh** to immediately reload marks changed in the browser or another client. GitHub determines whether marks remain valid after new commits; dismissed marks appear unchecked. Failed updates report an error and restore the previous checkbox state. Old workspace-only marks are not automatically uploaded to GitHub. Opening a file does not automatically mark it as viewed.
+
+Use the eye button in the PR section header to hide or show viewed files, independently of the file-status filter and tree/list layout. Only this visibility preference is saved locally. Viewed is GitHub review metadata, not data stored in Git commits.
 
 ## Settings
 
@@ -42,10 +52,10 @@ PR file rows have a **Viewed** checkbox. Use the eye button in the PR section he
 | --- | --- | --- |
 | `goodGit.historyLimit` | `30` | Recent commits per repository, from 1 to 200. |
 | `goodGit.fileLayout` | `list` | Show changed files as a flat `list` or a folder `tree`. |
-| `goodGit.baseBranch` | Empty | Base reference for Branch Changes; empty detects the default branch locally. |
+| `goodGit.baseBranch` | `master` | Base reference for Branch Changes; master prefers `origin/master`, then local `master`. Use Select Comparison Base in the section header to select another branch. |
 | `goodGit.github.enabled` | `true` | Look up GitHub PRs using `gh`. |
 
-Pushed/unpushed labels use the locally cached upstream reference. Fetch using your normal Git workflow to update it. Without an upstream, push status is unknown. Nothing is staged, committed, fetched, pushed, or modified by this extension.
+Pushed/unpushed labels use the locally cached upstream reference. Fetch using your normal Git workflow to update it. Without an upstream, push status is unknown. This extension never stages, commits, fetches, pushes, or modifies repository files. Viewed checkboxes update GitHub review metadata, and the base selector saves workspace settings.
 
 Requires a trusted, local workspace, Git on PATH, and the built-in VS Code Git extension. Text diffs are supported; binary content is represented by a placeholder. Command output is limited to 16 MB and commands time out after 30 seconds. GitHub limits PR file lists to 3,000 files.
 
