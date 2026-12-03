@@ -15,6 +15,11 @@ export interface PullRequest {
   remote: RemoteRepository;
 }
 
+export interface PullRequestReviewState {
+  id: string;
+  viewed: Set<string>;
+}
+
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object') throw new Error('Invalid GitHub response.');
   return value as Record<string, unknown>;
@@ -129,4 +134,78 @@ export async function remoteContent(
     '-f',
     `ref=${revision}`,
   ]);
+}
+
+export async function pullRequestReviewState(
+  root: string,
+  pr: PullRequest,
+  execute: typeof run = run,
+): Promise<PullRequestReviewState> {
+  const [owner, name] = pr.remote.name.split('/');
+  const output = await execute(root, 'gh', [
+    'api',
+    'graphql',
+    '--hostname',
+    pr.remote.host,
+    '--paginate',
+    '--slurp',
+    '-f',
+    'query=query($owner: String!, $name: String!, $number: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { id files(first: 100, after: $endCursor) { nodes { path viewerViewedState } pageInfo { hasNextPage endCursor } } } } }',
+    '-f',
+    `owner=${owner}`,
+    '-f',
+    `name=${name}`,
+    '-F',
+    `number=${pr.number}`,
+  ]);
+  const pages: unknown = JSON.parse(output);
+  if (!Array.isArray(pages) || !pages.length) throw new Error('Invalid GitHub review state.');
+  const viewed = new Set<string>();
+  let id = '';
+  for (const page of pages) {
+    const response = object(page);
+    if (response.errors) throw new Error('GitHub could not load PR viewed state.');
+    const pullRequest = object(object(object(response.data).repository).pullRequest);
+    const pageId = text(pullRequest.id);
+    if (id && id !== pageId) throw new Error('Inconsistent GitHub PR review state.');
+    id = pageId;
+    const nodes: unknown = object(pullRequest.files).nodes;
+    if (!Array.isArray(nodes)) throw new Error('Invalid GitHub reviewed file list.');
+    for (const node of nodes) {
+      const file = object(node);
+      const filePath = text(file.path);
+      if (!['VIEWED', 'UNVIEWED', 'DISMISSED'].includes(text(file.viewerViewedState)))
+        throw new Error('Invalid GitHub file viewed state.');
+      if (file.viewerViewedState === 'VIEWED') viewed.add(filePath);
+    }
+  }
+  return { id, viewed };
+}
+
+export async function setPullRequestFileViewed(
+  root: string,
+  pr: PullRequest,
+  id: string,
+  filePath: string,
+  viewed: boolean,
+  execute: typeof run = run,
+): Promise<void> {
+  const mutation = viewed ? 'markFileAsViewed' : 'unmarkFileAsViewed';
+  const response = object(
+    JSON.parse(
+      await execute(root, 'gh', [
+        'api',
+        'graphql',
+        '--hostname',
+        pr.remote.host,
+        '-f',
+        `query=mutation($id: ID!, $path: String!) { ${mutation}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`,
+        '-f',
+        `id=${id}`,
+        '-f',
+        `path=${filePath}`,
+      ]),
+    ),
+  );
+  if (response.errors || !object(response.data)[mutation]) throw new Error('GitHub could not update PR viewed state.');
 }

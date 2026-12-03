@@ -146,19 +146,10 @@ export async function branchFiles(
   head: string,
   configuredBase?: string,
 ): Promise<{ base: string; reference: string; files: ChangedFile[] }> {
-  const defaultBranch = await git(root, ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).then(
-    (value) => value.trim(),
-    () => undefined,
-  );
-  const candidates = configuredBase
-    ? [configuredBase]
-    : [
-        defaultBranch,
-        'refs/remotes/origin/main',
-        'refs/remotes/origin/master',
-        'refs/heads/main',
-        'refs/heads/master',
-      ].filter((value): value is string => !!value);
+  const candidates =
+    !configuredBase || configuredBase === 'master'
+      ? ['refs/remotes/origin/master', 'refs/heads/master']
+      : [configuredBase];
   for (const reference of candidates) {
     const revision = await git(root, ['rev-parse', '--verify', '--end-of-options', `${reference}^{commit}`]).then(
       (value) => value.trim(),

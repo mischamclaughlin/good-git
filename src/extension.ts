@@ -10,7 +10,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
   const extension = vscode.extensions.getExtension<GitExports>('vscode.git');
   if (!extension) throw new Error("Enable VS Code's built-in Git extension to use good-git.");
   const exports = await extension.activate();
-  const provider = new ChangesProvider(exports.getAPI(1), undefined, context.workspaceState);
+  const provider = new ChangesProvider(exports.getAPI(1));
+  const updateComparisonContext = () => {
+    void vscode.commands.executeCommand(
+      'setContext',
+      'goodGit.branchComparisonActive',
+      provider.hasActiveBranchComparison(),
+    );
+  };
+  updateComparisonContext();
   const guard = (action: (node: ChangeNode) => Promise<unknown>) => async (node: ChangeNode) => {
     try {
       await action(node);
@@ -20,6 +28,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
   };
   context.subscriptions.push(
     provider,
+    vscode.window.onDidChangeActiveTextEditor(updateComparisonContext),
+    vscode.window.tabGroups.onDidChangeTabs(updateComparisonContext),
+    vscode.window.tabGroups.onDidChangeTabGroups(updateComparisonContext),
     vscode.workspace.registerTextDocumentContentProvider(SNAPSHOT_SCHEME, provider.snapshots),
     vscode.commands.registerCommand('goodGit.refresh', () => provider.refresh(true)),
     vscode.commands.registerCommand(
@@ -33,6 +44,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
     vscode.commands.registerCommand(
       'goodGit.openComparison',
       guard((node) => provider.openComparison(node)),
+    ),
+    vscode.commands.registerCommand(
+      'goodGit.compareWithBase',
+      guard(() => provider.openBranchComparison()),
+    ),
+    vscode.commands.registerCommand(
+      'goodGit.selectComparisonBase',
+      guard((node) => provider.selectComparisonBase(node)),
+    ),
+    vscode.commands.registerCommand(
+      'goodGit.changeComparisonTarget',
+      guard(() => provider.changeComparisonTarget()),
     ),
     vscode.commands.registerCommand(
       'goodGit.openPullRequest',

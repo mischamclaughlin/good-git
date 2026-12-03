@@ -80,3 +80,44 @@ test('real Git repository: first commit, rename, staged and working snapshots', 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('stale base refs include unrelated files even when the branch head is unchanged', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'git-base-'));
+  try {
+    await git(root, ['init', '-b', 'master']);
+    await git(root, ['config', 'user.name', 'Test User']);
+    await git(root, ['config', 'user.email', 'test@example.invalid']);
+    await writeFile(path.join(root, 'shared.txt'), 'initial\n');
+    await git(root, ['add', '.']);
+    await git(root, ['commit', '-m', 'Initial']);
+    await git(root, ['update-ref', 'refs/remotes/origin/master', 'HEAD']);
+    await writeFile(path.join(root, 'release.txt'), 'release from master\n');
+    await git(root, ['add', '.']);
+    await git(root, ['commit', '-m', 'Release on master']);
+    await git(root, ['checkout', '-b', 'feature']);
+    await writeFile(path.join(root, 'feature.txt'), 'PR change\n');
+    await git(root, ['add', '.']);
+    await git(root, ['commit', '-m', 'Feature']);
+    const head = (await git(root, ['rev-parse', 'HEAD'])).trim();
+    const stale = await branchFiles(root, head, 'origin/master');
+    await git(root, ['update-ref', 'refs/remotes/origin/main', 'master']);
+    await git(root, ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main']);
+    assert.deepEqual((await branchFiles(root, head)).files, stale.files);
+    assert.deepEqual((await branchFiles(root, head, 'master')).files, stale.files);
+    assert.deepEqual(
+      stale.files.map((file) => file.path),
+      ['feature.txt', 'release.txt'],
+    );
+    const currentBase = await branchFiles(root, head, 'refs/heads/master');
+    assert.deepEqual(
+      currentBase.files.map((file) => file.path),
+      ['feature.txt'],
+    );
+    await git(root, ['update-ref', 'refs/remotes/origin/master', 'master']);
+    assert.deepEqual((await branchFiles(root, head, 'origin/master')).files, currentBase.files);
+    assert.equal((await git(root, ['rev-parse', 'HEAD'])).trim(), head);
+    assert.equal(await git(root, ['status', '--porcelain']), '');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -75,6 +75,15 @@ export async function run(): Promise<void> {
   assert.equal(manifest.viewsWelcome, undefined);
   assert.ok(manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.refresh'));
   assert.ok(
+    !manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.compareWithBase'),
+  );
+  assert.ok(
+    manifest.menus['view/title'].some(
+      (entry: { command: string; when: string }) =>
+        entry.command === 'goodGit.selectComparisonBase' && entry.when === 'view == goodGit.branch',
+    ),
+  );
+  assert.ok(
     manifest.menus['view/title'].some((entry: { command: string }) => entry.command === 'goodGit.staged.viewAsTree'),
   );
   console.log('PASS: independent tree/list commands, nested folders, refresh, and no empty-section buttons');
@@ -82,6 +91,36 @@ export async function run(): Promise<void> {
   const right = await vscode.workspace.openTextDocument(provider.snapshots.uri(root, tracked.comparison.right));
   assert.equal(left.getText(), 'staged\n');
   assert.equal(right.getText(), 'working\n');
+  const defaultCommand = provider.getTreeItem(tracked).command;
+  assert.ok(defaultCommand);
+  assert.equal(defaultCommand.command, 'goodGit.openFile');
+  const diffsBefore = vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .filter((tab) => tab.input instanceof vscode.TabInputTextDiff).length;
+  await vscode.commands.executeCommand(defaultCommand.command, ...(defaultCommand.arguments ?? []));
+  const defaultTab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(defaultTab instanceof vscode.TabInputText);
+  assert.equal(defaultTab.uri.fsPath, path.join(root, 'tracked.txt'));
+  assert.equal(
+    vscode.window.tabGroups.all
+      .flatMap((group) => group.tabs)
+      .filter((tab) => tab.input instanceof vscode.TabInputTextDiff).length,
+    diffsBefore,
+  );
+  console.log('PASS: clicking a file row opens only the file without creating a diff');
+  assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab?.isPreview, true);
+  await vscode.commands.executeCommand('goodGit.openComparison', tracked);
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
+  const preservedFile = vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .find((tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.fsPath === path.join(root, 'tracked.txt'));
+  assert.ok(preservedFile);
+  assert.equal(preservedFile.isPreview, false);
+  await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+  const returnedFile = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(returnedFile instanceof vscode.TabInputText);
+  assert.equal(returnedFile.uri.fsPath, path.join(root, 'tracked.txt'));
+  console.log('PASS: closing a comparison preserves and returns to the original preview file');
   await vscode.commands.executeCommand('goodGit.openChange', tracked);
   const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
   assert.ok(
@@ -145,13 +184,49 @@ export async function run(): Promise<void> {
   }
   assert.ok(registeredCommands.includes('goodGit.openFile'));
   assert.ok(registeredCommands.includes('goodGit.openComparison'));
+  assert.ok(registeredCommands.includes('goodGit.compareWithBase'));
+  assert.ok(registeredCommands.includes('goodGit.changeComparisonTarget'));
   assert.ok(
-    contributions.menus['view/item/context'].some((entry: { command: string }) => entry.command === 'goodGit.openFile'),
+    contributions.menus['editor/title'].some(
+      (entry: { command: string; when: string }) =>
+        entry.command === 'goodGit.changeComparisonTarget' && entry.when.includes('goodGit.branchComparisonActive'),
+    ),
+  );
+  assert.ok(
+    contributions.keybindings.some(
+      (entry: { command: string; key: string; mac: string }) =>
+        entry.command === 'goodGit.compareWithBase' && entry.key === 'ctrl+k ctrl+g' && entry.mac === 'cmd+k cmd+g',
+    ),
+  );
+  assert.ok(
+    contributions.keybindings.some(
+      (entry: { command: string; key: string; mac: string; when: string }) =>
+        entry.command === 'workbench.action.closeActiveEditor' &&
+        entry.mac === 'cmd+k cmd+g' &&
+        entry.key === 'ctrl+k ctrl+g' &&
+        entry.when === 'isInDiffEditor && goodGit.branchComparisonActive',
+    ),
   );
   assert.ok(
     contributions.menus['view/item/context'].some(
-      (entry: { command: string }) => entry.command === 'goodGit.openComparison',
+      (entry: { command: string; group: string }) =>
+        entry.command === 'goodGit.openChange' && entry.group === 'inline@2',
     ),
+  );
+  assert.ok(
+    contributions.menus['view/item/context'].some(
+      (entry: { command: string; group: string }) =>
+        entry.command === 'goodGit.openComparison' && entry.group === 'inline@1',
+    ),
+  );
+  assert.ok(
+    !contributions.menus['view/item/context'].some(
+      (entry: { command: string }) => entry.command === 'goodGit.openFile',
+    ),
+  );
+  assert.equal(
+    contributions.commands.find((entry: { command: string }) => entry.command === 'goodGit.openChange').icon,
+    '$(open-preview)',
   );
   for (const entry of contributions.menus['goodGit.filters'] as {
     command: string;
@@ -193,13 +268,66 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('goodGit.committed.filter.all');
   const branchChanges = await provider.getSectionChildren('branch');
   assert.equal(branchChanges.length, 1);
+  assert.ok(branchChanges.every((node) => node.kind === 'file'));
+  assert.ok(registeredCommands.includes('goodGit.selectComparisonBase'));
+  assert.equal(extension.packageJSON.contributes.configuration.properties['goodGit.baseBranch'].default, 'master');
   const branchRename = fileNamed(branchChanges, 'renamed.txt');
   assert.equal(branchRename.workingFile, undefined);
   assert.equal(branchRename.file.status, 'R');
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
+  await vscode.commands.executeCommand('goodGit.openComparison');
+  const branchComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(branchComparison instanceof vscode.TabInputTextDiff);
+  assert.equal(
+    branchComparison.original.toString(),
+    provider.snapshots.uri(root, branchRename.comparison.left).toString(),
+  );
+  assert.equal(
+    branchComparison.modified.toString(),
+    provider.snapshots.uri(root, branchRename.comparison.right).toString(),
+  );
+  console.log('PASS: argument-free Open Comparison compares the active file against the branch base');
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
+  await vscode.commands.executeCommand('goodGit.compareWithBase');
+  const baseComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(baseComparison instanceof vscode.TabInputTextDiff);
+  assert.equal(baseComparison.original.toString(), branchComparison.original.toString());
+  assert.equal(baseComparison.modified.toString(), branchComparison.modified.toString());
   await vscode.commands.executeCommand('goodGit.openFile', branchRename);
   const revisionTab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   assert.ok(revisionTab instanceof vscode.TabInputText);
   assert.equal(revisionTab.uri.toString(), provider.snapshots.uri(root, branchRename.comparison.right).toString());
+  await vscode.commands.executeCommand('goodGit.compareWithBase');
+  const snapshotComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(snapshotComparison instanceof vscode.TabInputTextDiff);
+  assert.equal(snapshotComparison.modified.toString(), branchComparison.modified.toString());
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'tracked.txt')));
+  await vscode.commands.executeCommand('goodGit.compareWithBase');
+  const unchangedComparison = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(unchangedComparison instanceof vscode.TabInputTextDiff);
+  assert.equal((await vscode.workspace.openTextDocument(unchangedComparison.original)).getText(), 'committed\n');
+  assert.equal((await vscode.workspace.openTextDocument(unchangedComparison.modified)).getText(), 'committed\n');
+  await vscode.commands.executeCommand('goodGit.compareWithBase');
+  assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputTextDiff);
+  console.log('PASS: comparison shortcut directly opens snapshot, unchanged, and already-diffed files');
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
+  await vscode.commands.executeCommand('goodGit.compareWithBase');
+  assert.equal(provider.hasActiveBranchComparison(), true);
+  await provider.changeComparisonTarget('HEAD');
+  const retargeted = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(retargeted instanceof vscode.TabInputTextDiff);
+  assert.equal(retargeted.original.toString(), retargeted.modified.toString());
+  assert.equal(retargeted.modified.toString(), branchComparison.modified.toString());
+  assert.equal(vscode.workspace.getConfiguration('goodGit', vscode.Uri.file(root)).get('baseBranch'), 'test-base');
+  await assert.rejects(provider.changeComparisonTarget('missing-target'), /No base branch found/);
+  await provider.changeComparisonTarget('test-base');
+  const restoredTarget = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  assert.ok(restoredTarget instanceof vscode.TabInputTextDiff);
+  assert.equal(restoredTarget.original.toString(), branchComparison.original.toString());
+  assert.equal(restoredTarget.modified.toString(), branchComparison.modified.toString());
+  await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'renamed.txt')));
+  assert.equal(provider.hasActiveBranchComparison(), false);
+  console.log('PASS: diff target changes preserve the file and head without altering the default base');
   await vscode.commands.executeCommand('goodGit.openChange', branchRename);
   assert.equal(
     (await vscode.workspace.openTextDocument(provider.snapshots.uri(root, branchRename.comparison.right))).getText(),
@@ -208,6 +336,14 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('goodGit.branch.filter.M');
   assert.deepEqual(await provider.getSectionChildren('branch'), []);
   await vscode.commands.executeCommand('goodGit.branch.filter.all');
+  await provider.setComparisonBase(root, 'HEAD');
+  assert.equal(vscode.workspace.getConfiguration('goodGit', vscode.Uri.file(root)).get('baseBranch'), 'HEAD');
+  assert.deepEqual(await provider.getSectionChildren('branch'), []);
+  await assert.rejects(provider.setComparisonBase(root, 'missing-base'), /No base branch found/);
+  assert.equal(vscode.workspace.getConfiguration('goodGit', vscode.Uri.file(root)).get('baseBranch'), 'HEAD');
+  await provider.setComparisonBase(root, 'test-base');
+  fileNamed(await provider.getSectionChildren('branch'), 'renamed.txt');
+  console.log('PASS: comparison base selector persists, recomputes diffs, and rejects invalid refs');
   await vscode.commands.executeCommand('goodGit.pullRequest.filter.A');
   assert.equal(provider.getSectionFilter('pr'), 'A');
   await vscode.commands.executeCommand('goodGit.pullRequest.filter.all');
@@ -254,14 +390,10 @@ export async function run(): Promise<void> {
   const repositoryEvents = new vscode.EventEmitter<GitRepository>();
   const changeEvents = new vscode.EventEmitter<void>();
   let lookupResult: () => Promise<import('../../github').PullRequest | undefined> = async () => undefined;
-  const savedReviewState = new Map<string, unknown>();
-  const reviewState: vscode.Memento = {
-    get: <T>(key: string, defaultValue?: T) => (savedReviewState.get(key) ?? defaultValue) as T,
-    update: async (key, value) => {
-      savedReviewState.set(key, value);
-    },
-    keys: () => [...savedReviewState.keys()],
-  };
+  const viewedOnGitHub = new Set(['src/pending.txt']);
+  let rejectReviewUpdate = false;
+  let rejectReviewLookup = false;
+  const reviewMutations: { path: string; viewed: boolean }[] = [];
   const prProvider = new ChangesProvider(
     {
       repositories: [
@@ -274,7 +406,6 @@ export async function run(): Promise<void> {
       onDidCloseRepository: repositoryEvents.event,
     },
     async () => lookupResult(),
-    reviewState,
     async () => ({
       base: 'a'.repeat(40),
       files: [
@@ -283,6 +414,17 @@ export async function run(): Promise<void> {
         { path: 'new.txt', status: 'A' },
       ],
     }),
+    async () => {
+      if (rejectReviewLookup) throw new Error('GitHub review state unavailable');
+      return { id: 'PR_42', viewed: new Set(viewedOnGitHub) };
+    },
+    async (_root, _pr, id, filePath, viewed) => {
+      assert.equal(id, 'PR_42');
+      if (rejectReviewUpdate) throw new Error('GitHub update denied');
+      reviewMutations.push({ path: filePath, viewed });
+      if (viewed) viewedOnGitHub.add(filePath);
+      else viewedOnGitHub.delete(filePath);
+    },
   );
   try {
     await vscode.workspace
@@ -338,23 +480,31 @@ export async function run(): Promise<void> {
       return checkbox.state;
     };
     assert.equal(checkboxState(prProvider, reviewed), vscode.TreeItemCheckboxState.Unchecked);
+    assert.equal(
+      checkboxState(prProvider, fileNamed(prFiles, 'src/pending.txt')),
+      vscode.TreeItemCheckboxState.Checked,
+    );
     assert.equal(provider.getTreeItem(tracked).checkboxState, undefined);
     await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Checked]]);
+    assert.ok(viewedOnGitHub.has(reviewed.file.path));
+    assert.deepEqual(reviewMutations[0], { path: reviewed.file.path, viewed: true });
     assert.equal(checkboxState(prProvider, reviewed), vscode.TreeItemCheckboxState.Checked);
     lookupResult = async () => prNode.pr;
+    viewedOnGitHub.delete('src/pending.txt');
     await prProvider.refresh(true);
     const refreshed = fileNamed(await prProvider.getSectionChildren('pr', prNode), 'src/reviewed.txt');
     assert.equal(checkboxState(prProvider, refreshed), vscode.TreeItemCheckboxState.Checked);
-    const restored = new ChangesProvider(
-      { repositories: [], onDidOpenRepository: repositoryEvents.event, onDidCloseRepository: repositoryEvents.event },
-      undefined,
-      reviewState,
+    assert.equal(
+      checkboxState(prProvider, fileNamed(await prProvider.getSectionChildren('pr', prNode), 'src/pending.txt')),
+      vscode.TreeItemCheckboxState.Unchecked,
     );
-    try {
-      assert.equal(checkboxState(restored, refreshed), vscode.TreeItemCheckboxState.Checked);
-    } finally {
-      restored.dispose();
-    }
+    rejectReviewUpdate = true;
+    await assert.rejects(
+      prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Unchecked]]),
+      /GitHub update denied/,
+    );
+    assert.equal(checkboxState(prProvider, refreshed), vscode.TreeItemCheckboxState.Checked);
+    rejectReviewUpdate = false;
     prProvider.setHideViewed(true);
     assert.deepEqual(
       (await prProvider.getSectionChildren('pr', prNode)).map((node) => node.kind === 'file' && node.file.path),
@@ -366,20 +516,40 @@ export async function run(): Promise<void> {
     assert.ok(folders[0]?.kind === 'folder');
     assert.equal((await prProvider.getSectionChildren('pr', folders[0])).length, 1);
     await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Unchecked]]);
+    assert.ok(!viewedOnGitHub.has(reviewed.file.path));
     assert.equal((await prProvider.getSectionChildren('pr', folders[0])).length, 1);
     const unhidden = await prProvider.getSectionChildren('pr', prNode);
     assert.equal((await prProvider.getSectionChildren('pr', unhidden[0])).length, 2);
     await prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Checked]]);
-    const newRevision = { ...reviewed, pullRequest: { ...prNode.pr, head: 'c'.repeat(40) } };
+    prProvider.setHideViewed(false);
+    prProvider.setSectionLayout('pr', 'list');
+    const updatedPr = { ...prNode, pr: { ...prNode.pr, head: 'c'.repeat(40) } };
+    const newRevision = fileNamed(await prProvider.getSectionChildren('pr', updatedPr), 'src/reviewed.txt');
+    assert.equal(checkboxState(prProvider, newRevision), vscode.TreeItemCheckboxState.Checked);
+    viewedOnGitHub.delete(reviewed.file.path);
+    await prProvider.refresh(true);
+    await prProvider.getSectionChildren('pr', updatedPr);
     assert.equal(checkboxState(prProvider, newRevision), vscode.TreeItemCheckboxState.Unchecked);
     const otherPr = { ...reviewed, pullRequest: { ...prNode.pr, url: 'https://github.example.com/team/repo/pull/43' } };
     assert.equal(checkboxState(prProvider, otherPr), vscode.TreeItemCheckboxState.Unchecked);
-    prProvider.setHideViewed(false);
-    prProvider.setSectionLayout('pr', 'list');
     assert.equal((await prProvider.getSectionChildren('pr', prNode)).length, 2);
     prProvider.setSectionFilter('pr', 'all');
     assert.equal((await prProvider.getSectionChildren('pr', prNode)).length, 3);
-    console.log('PASS: PR Viewed checkboxes persist, filter in list/tree layouts, and reset for new PR revisions');
+    await Promise.all([
+      prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Checked]]),
+      prProvider.setViewed([[reviewed, vscode.TreeItemCheckboxState.Unchecked]]),
+    ]);
+    assert.equal(viewedOnGitHub.has(reviewed.file.path), false);
+    assert.equal(checkboxState(prProvider, reviewed), vscode.TreeItemCheckboxState.Unchecked);
+    rejectReviewLookup = true;
+    await prProvider.refresh(true);
+    const reviewError = await prProvider.getSectionChildren('pr', prNode);
+    assert.ok(reviewError[0]?.kind === 'message' && reviewError[0].detail?.includes('GitHub review state unavailable'));
+    rejectReviewLookup = false;
+    assert.equal((await prProvider.getSectionChildren('pr', prNode)).length, 3);
+    console.log(
+      'PASS: PR Viewed state syncs both ways with GitHub, preserves state on failure, and filters in list/tree layouts',
+    );
   } finally {
     prProvider.dispose();
     repositoryEvents.dispose();

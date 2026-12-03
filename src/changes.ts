@@ -11,9 +11,16 @@ import {
   type Commit,
   type WorkingChanges,
 } from './git';
-import { currentPullRequest, pullRequestFiles, type PullRequest } from './github';
+import {
+  currentPullRequest,
+  pullRequestFiles,
+  pullRequestReviewState,
+  setPullRequestFileViewed,
+  type PullRequest,
+  type PullRequestReviewState,
+} from './github';
 import { workingComparison, revisionComparison, type Comparison } from './comparisons';
-import { SnapshotProvider } from './snapshots';
+import { SNAPSHOT_SCHEME, SnapshotProvider } from './snapshots';
 
 export interface GitRepository {
   rootUri: vscode.Uri;
@@ -88,7 +95,13 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
   private readonly prFilesCache = new Map<string, Promise<{ base: string; files: ChangedFile[] }>>();
   private readonly filters = new Map<Group, string>();
   private readonly layouts = new Map<Group, 'list' | 'tree'>();
-  private readonly viewedFiles: Set<string>;
+  private readonly branchComparisons = new Map<
+    string,
+    { root: string; filePath: string; head: string; reference: string }
+  >();
+  private readonly prReviews = new Map<string, PullRequestReviewState>();
+  private readonly prReviewRequests = new Map<string, { expires: number; pending: Promise<PullRequestReviewState> }>();
+  private reviewUpdates: Promise<void> = Promise.resolve();
   private hideViewed = false;
   private timer?: ReturnType<typeof setTimeout>;
   private refreshing?: Promise<void>;
@@ -104,10 +117,10 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       root: string,
       branch: string,
     ) => Promise<PullRequest | undefined> = currentPullRequest,
-    private readonly workspaceState?: vscode.Memento,
     private readonly lookupPullRequestFiles: typeof pullRequestFiles = pullRequestFiles,
+    private readonly lookupReviewState: typeof pullRequestReviewState = pullRequestReviewState,
+    private readonly updateViewedState: typeof setPullRequestFileViewed = setPullRequestFileViewed,
   ) {
-    this.viewedFiles = new Set(workspaceState?.get<string[]>('goodGit.viewedFiles', []) ?? []);
     this.subscriptions.push(
       api.onDidOpenRepository(() => this.schedule()),
       api.onDidCloseRepository(() => this.schedule()),
@@ -159,6 +172,7 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
 
   private async reload(forcePr: boolean): Promise<void> {
     if (!vscode.workspace.isTrusted) return;
+    if (forcePr) this.prReviewRequests.clear();
     const roots = new Set(
       this.api.repositories.filter((repo) => repo.rootUri.scheme === 'file').map((repo) => repo.rootUri.fsPath),
     );
@@ -348,8 +362,8 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
       };
     }
     item.command = {
-      command: 'goodGit.openChange',
-      title: 'Open File and Diff',
+      command: 'goodGit.openFile',
+      title: 'Open File',
       arguments: [node],
     };
     return item;
@@ -373,6 +387,58 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
         children.filter((child) => child.kind !== 'message' || !!child.detail || group === 'pr'),
       ),
     );
+  }
+
+  async setComparisonBase(root: string, reference: string): Promise<void> {
+    const state = this.repositories.get(root);
+    if (!state?.head) throw new Error('No repository HEAD is available for comparison.');
+    await branchFiles(root, state.head, reference);
+    const config = vscode.workspace.getConfiguration('goodGit', vscode.Uri.file(root));
+    const target =
+      vscode.workspace.getWorkspaceFolder(vscode.Uri.file(root)) && (vscode.workspace.workspaceFolders?.length ?? 0) > 1
+        ? vscode.ConfigurationTarget.WorkspaceFolder
+        : vscode.ConfigurationTarget.Workspace;
+    await config.update('baseBranch', reference, target);
+    await this.refresh();
+  }
+
+  async selectComparisonBase(node?: ChangeNode): Promise<void> {
+    const roots = [...this.repositories.keys()];
+    const root =
+      node && 'root' in node
+        ? node.root
+        : roots.length === 1
+          ? roots[0]
+          : (
+              await vscode.window.showQuickPick(
+                roots.map((root) => ({ label: path.basename(root), description: root, root })),
+                { title: 'Select Repository' },
+              )
+            )?.root;
+    if (!root) return;
+    const selected = await this.pickComparisonBase(root, 'Compare Against');
+    if (selected) await this.setComparisonBase(root, selected);
+  }
+
+  private async pickComparisonBase(root: string, title: string, current?: string): Promise<string | undefined> {
+    const references = (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads/', 'refs/remotes/']))
+      .trim()
+      .split('\n')
+      .filter((reference) => reference && !reference.endsWith('/HEAD'));
+    const selected = await vscode.window.showQuickPick(
+      references.map((reference) => ({
+        label: reference.replace(/^refs\/(heads|remotes)\//, ''),
+        description:
+          reference === current
+            ? 'Current target'
+            : reference.startsWith('refs/remotes/')
+              ? 'Remote branch'
+              : 'Local branch',
+        reference,
+      })),
+      { title, placeHolder: 'Select a base branch', matchOnDescription: true },
+    );
+    return selected?.reference;
   }
 
   getSectionLayout(group: Group): 'list' | 'tree' {
@@ -400,29 +466,49 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
     this.changed.fire(undefined);
   }
 
-  private viewedKey(node: Extract<ChangeNode, { kind: 'file' }>): string {
-    return JSON.stringify([
-      node.root,
-      node.pullRequest?.url,
-      node.pullRequest?.base,
-      node.pullRequest?.head,
-      node.file.path,
-    ]);
+  private reviewKey(root: string, pr: PullRequest): string {
+    return JSON.stringify([root, pr.url, pr.base, pr.head]);
+  }
+
+  private loadReviewState(root: string, pr: PullRequest): Promise<PullRequestReviewState> {
+    const key = this.reviewKey(root, pr);
+    const cached = this.prReviewRequests.get(key);
+    if (cached && cached.expires > Date.now()) return cached.pending;
+    const pending = this.lookupReviewState(root, pr)
+      .then((review) => {
+        if (this.prReviewRequests.get(key)?.pending === pending) this.prReviews.set(key, review);
+        return review;
+      })
+      .catch((error) => {
+        if (this.prReviewRequests.get(key)?.pending === pending) this.prReviewRequests.delete(key);
+        throw error;
+      });
+    this.prReviewRequests.set(key, { expires: Date.now() + 60_000, pending });
+    return pending;
   }
 
   private isViewed(node: Extract<ChangeNode, { kind: 'file' }>): boolean {
-    return !!node.pullRequest && this.viewedFiles.has(this.viewedKey(node));
+    return (
+      !!node.pullRequest &&
+      !!this.prReviews.get(this.reviewKey(node.root, node.pullRequest))?.viewed.has(node.file.path)
+    );
   }
 
-  async setViewed(items: readonly [ChangeNode, vscode.TreeItemCheckboxState][]): Promise<void> {
-    for (const [node, state] of items) {
-      if (node.kind !== 'file' || !node.pullRequest) continue;
-      const key = this.viewedKey(node);
-      if (state === vscode.TreeItemCheckboxState.Checked) this.viewedFiles.add(key);
-      else this.viewedFiles.delete(key);
-    }
-    this.changed.fire(undefined);
-    await this.workspaceState?.update('goodGit.viewedFiles', [...this.viewedFiles]);
+  setViewed(items: readonly [ChangeNode, vscode.TreeItemCheckboxState][]): Promise<void> {
+    const update = this.reviewUpdates
+      .catch(() => undefined)
+      .then(async () => {
+        for (const [node, state] of items) {
+          if (node.kind !== 'file' || !node.pullRequest) continue;
+          const review = await this.loadReviewState(node.root, node.pullRequest);
+          const viewed = state === vscode.TreeItemCheckboxState.Checked;
+          await this.updateViewedState(node.root, node.pullRequest, review.id, node.file.path, viewed);
+          if (viewed) review.viewed.add(node.file.path);
+          else review.viewed.delete(node.file.path);
+        }
+      });
+    this.reviewUpdates = update;
+    return update.finally(() => this.changed.fire(undefined));
   }
 
   private filterNodes(group: Group, nodes: ChangeNode[]): ChangeNode[] {
@@ -601,10 +687,13 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
         pending = this.lookupPullRequestFiles(node.root, node.pr);
         this.prFilesCache.set(key, pending);
       }
-      const result = await pending.catch((error) => {
-        this.prFilesCache.delete(key);
-        throw error;
-      });
+      const [result] = await Promise.all([
+        pending.catch((error) => {
+          this.prFilesCache.delete(key);
+          throw error;
+        }),
+        this.loadReviewState(node.root, node.pr),
+      ]);
       return result.files.map((file) => ({
         ...this.fileNode(
           node.root,
@@ -662,8 +751,121 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
     await vscode.window.showTextDocument(document, options);
   }
 
-  async openComparison(node: ChangeNode, viewColumn?: vscode.ViewColumn): Promise<void> {
+  async openBranchComparison(): Promise<void> {
+    const active = this.activeComparisonFile();
+    if (active) {
+      await this.openBranchFileComparison(active.root, active.filePath);
+      return;
+    }
+    const nodes = (
+      await Promise.all(
+        [...this.repositories.keys()].map((root) => this.getChildren({ kind: 'group', root, group: 'branch' })),
+      )
+    ).flat();
+    const files = nodes.filter((node): node is Extract<ChangeNode, { kind: 'file' }> => node.kind === 'file');
+    if (!files.length) {
+      const error = nodes.find((node) => node.kind === 'message' && node.detail);
+      if (error?.kind === 'message') throw new Error(error.detail);
+      void vscode.window.showInformationMessage('good-git: No committed file changes against the base branch.');
+      return;
+    }
+    const selected = (
+      await vscode.window.showQuickPick(
+        files.map((node) => ({
+          label: node.file.path,
+          description: `${path.basename(node.root)}  ${node.file.status}`,
+          detail: node.comparison.title,
+          node,
+        })),
+        {
+          title: 'Compare with Base Branch',
+          placeHolder: 'Choose a committed branch change',
+          matchOnDescription: true,
+        },
+      )
+    )?.node;
+    if (selected) await this.openBranchFileComparison(selected.root, selected.file.path);
+  }
+
+  private activeBranchComparison() {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    return input instanceof vscode.TabInputTextDiff
+      ? this.branchComparisons.get(JSON.stringify([input.original.toString(), input.modified.toString()]))
+      : undefined;
+  }
+
+  hasActiveBranchComparison(): boolean {
+    return !!this.activeBranchComparison();
+  }
+
+  async changeComparisonTarget(reference?: string): Promise<void> {
+    const comparison = this.activeBranchComparison();
+    if (!comparison) return;
+    const selected =
+      reference ?? (await this.pickComparisonBase(comparison.root, 'Change Comparison Target', comparison.reference));
+    if (selected) await this.openBranchFileComparison(comparison.root, comparison.filePath, selected, comparison.head);
+  }
+
+  private activeComparisonFile(): { root: string; filePath: string } | undefined {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    const uri =
+      input instanceof vscode.TabInputTextDiff ? input.modified : vscode.window.activeTextEditor?.document.uri;
+    if (!uri) return undefined;
+    if (uri.scheme === SNAPSHOT_SCHEME) {
+      try {
+        const data = JSON.parse(uri.query) as { root?: unknown; path?: unknown };
+        if (typeof data.root === 'string' && typeof data.path === 'string' && this.repositories.has(data.root)) {
+          safeFilePath(data.root, data.path);
+          return { root: data.root, filePath: data.path };
+        }
+      } catch {
+        return undefined;
+      }
+    }
+    if (uri.scheme !== 'file') return undefined;
+    for (const root of [...this.repositories.keys()].sort((left, right) => right.length - left.length)) {
+      const relative = path.relative(root, uri.fsPath);
+      if (relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+        return { root, filePath: relative.split(path.sep).join('/') };
+    }
+    return undefined;
+  }
+
+  async openBranchFileComparison(root: string, filePath: string, reference?: string, head?: string): Promise<void> {
+    safeFilePath(root, filePath);
+    if (!this.repositories.has(root)) throw new Error('Comparison is not in an open repository.');
+    head ??= (await git(root, ['rev-parse', '--verify', 'HEAD'])).trim();
+    const configuredBase = vscode.workspace
+      .getConfiguration('goodGit', vscode.Uri.file(root))
+      .get<string>('baseBranch', 'master');
+    const result = await branchFiles(root, head, reference ?? configuredBase);
+    let file = result.files.find((file) => file.path === filePath);
+    if (!file) {
+      const exists = await git(root, ['cat-file', '-e', `${head}:${filePath}`]).then(
+        () => true,
+        () => false,
+      );
+      if (!exists) {
+        void vscode.window.showInformationMessage('good-git: This file is not present in committed HEAD.');
+        return;
+      }
+      file = { path: filePath, status: 'M' };
+    }
+    const comparison = revisionComparison(file, result.base, head, `Branch vs ${result.reference}`);
+    const key = JSON.stringify([
+      this.snapshots.uri(root, comparison.left).toString(),
+      this.snapshots.uri(root, comparison.right).toString(),
+    ]);
+    this.branchComparisons.set(key, { root, filePath, head, reference: result.reference });
+    await this.openComparison(this.fileNode(root, file, comparison));
+  }
+
+  async openComparison(node?: ChangeNode, viewColumn?: vscode.ViewColumn): Promise<void> {
+    if (!node) return this.openBranchComparison();
     if (node.kind !== 'file') return;
+    const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
+    if (activeTab?.isPreview && activeTab.input instanceof vscode.TabInputText)
+      await vscode.commands.executeCommand('workbench.action.keepEditor');
     const left = this.snapshots.uri(node.root, node.comparison.left);
     const right = this.snapshots.uri(node.root, node.comparison.right);
     const options = viewColumn ? { viewColumn, preview: true } : undefined;
