@@ -167,6 +167,48 @@ export async function run(): Promise<void> {
   assert.equal((await vscode.workspace.openTextDocument(deletedDiff.modified)).getText(), '');
   console.log('PASS: staged, untracked, and deleted file snapshots');
 
+  const dragCommits = await provider.getChildren(group('committed'));
+  const dragCommit = dragCommits.find((node) => node.kind === 'commit');
+  assert.ok(dragCommit);
+  const historical = fileNamed(await provider.getChildren(dragCommit), 'renamed.txt');
+  const dragToken = new vscode.CancellationTokenSource();
+  try {
+    assert.deepEqual(provider.dragMimeTypes, ['text/uri-list']);
+    assert.deepEqual(provider.dropMimeTypes, []);
+    const transfer = new vscode.DataTransfer();
+    provider.handleDrag([repo, tracked, untracked, deleted, historical], transfer, dragToken.token);
+    const payload = transfer.get('text/uri-list');
+    assert.ok(payload);
+    const uris = (await payload.asString()).split('\r\n').map((value) => vscode.Uri.parse(value));
+    assert.deepEqual(
+      uris.map((uri) => uri.toString()),
+      [
+        vscode.Uri.file(path.join(root, 'tracked.txt')).toString(),
+        vscode.Uri.file(path.join(root, 'untracked.txt')).toString(),
+        provider.snapshots.uri(root, deleted.comparison.left).toString(),
+        provider.snapshots.uri(root, historical.comparison.right).toString(),
+      ],
+    );
+    assert.deepEqual(
+      await Promise.all(uris.map(async (uri) => (await vscode.workspace.openTextDocument(uri)).getText())),
+      ['working\n', 'new\n', 'delete me\n', 'rename me\n'],
+    );
+    const emptyTransfer = new vscode.DataTransfer();
+    provider.handleDrag(
+      [repo, group('unstaged'), { kind: 'message', label: 'No files' }],
+      emptyTransfer,
+      dragToken.token,
+    );
+    assert.equal(emptyTransfer.get('text/uri-list'), undefined);
+    dragToken.cancel();
+    const cancelledTransfer = new vscode.DataTransfer();
+    provider.handleDrag([tracked], cancelledTransfer, dragToken.token);
+    assert.equal(cancelledTransfer.get('text/uri-list'), undefined);
+  } finally {
+    dragToken.dispose();
+  }
+  console.log('PASS: file drags expose working and historical editor URIs and ignore non-files and cancellation');
+
   const contributions = extension.packageJSON.contributes;
   assert.ok(
     contributions.menus['view/title'].some((entry: { submenu?: string }) => entry.submenu === 'goodGit.filters'),

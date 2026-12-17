@@ -86,7 +86,11 @@ const GROUP_LABELS: Record<Group, string> = {
   committed: 'Commits',
 };
 
-export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vscode.Disposable {
+export class ChangesProvider
+  implements vscode.TreeDataProvider<ChangeNode>, vscode.TreeDragAndDropController<ChangeNode>, vscode.Disposable
+{
+  readonly dragMimeTypes = ['text/uri-list'];
+  readonly dropMimeTypes: string[] = [];
   private readonly changed = new vscode.EventEmitter<ChangeNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly repositories = new Map<string, RepositoryState>();
@@ -743,13 +747,24 @@ export class ChangesProvider implements vscode.TreeDataProvider<ChangeNode>, vsc
 
   async openFile(node: ChangeNode, options: vscode.TextDocumentShowOptions = { preview: true }): Promise<void> {
     if (node.kind !== 'file') return;
-    const document = node.workingFile
+    await vscode.window.showTextDocument(this.fileUri(node), options);
+  }
+
+  handleDrag(source: readonly ChangeNode[], dataTransfer: vscode.DataTransfer, token: vscode.CancellationToken): void {
+    if (token.isCancellationRequested) return;
+    const uris = source
+      .filter((node): node is Extract<ChangeNode, { kind: 'file' }> => node.kind === 'file')
+      .map((node) => this.fileUri(node).toString());
+    if (uris.length) dataTransfer.set('text/uri-list', new vscode.DataTransferItem(uris.join('\r\n')));
+  }
+
+  private fileUri(node: Extract<ChangeNode, { kind: 'file' }>): vscode.Uri {
+    return node.workingFile
       ? vscode.Uri.file(safeFilePath(node.root, node.workingFile))
       : this.snapshots.uri(
           node.root,
           node.comparison.right.revision === 'empty' ? node.comparison.left : node.comparison.right,
         );
-    await vscode.window.showTextDocument(document, options);
   }
 
   async openBranchComparison(): Promise<void> {

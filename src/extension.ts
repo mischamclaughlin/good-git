@@ -82,6 +82,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ prov
         getTreeItem: (node) => provider.getTreeItem(node, section.group),
         getChildren: (node) => provider.getSectionChildren(section.group, node),
       },
+      dragAndDropController: provider,
       showCollapseAll: true,
       manageCheckboxStateManually: section.group === 'pr',
     });
